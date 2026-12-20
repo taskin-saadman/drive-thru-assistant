@@ -9,7 +9,9 @@ license-files = ["LICENSE"]
 # torch, av, numpy, FastAPI). 3.15 lacks onnxruntime wheels; av and numpy need >=3.12.
 requires-python = ">=3.14,<3.15"
 # Runtime dependencies are added per milestone with `uv add`, after approval.
-dependencies = []
+dependencies = [
+    "httpx>=0.29.0",
+]
 
 [dependency-groups]
 dev = ["pytest>=9.2"]
@@ -20,3 +22,6 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Live-model tests need a running Ollama and GPU; CI and the Stop hook skip them.
+addopts = "-m 'not ollama'"
+markers = ["ollama: needs a running Ollama with the D9 model (run with -m ollama)"]

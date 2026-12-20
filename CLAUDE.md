@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-M0 (repo setup) is done: `uv` tooling, an empty `src/drivethru/` package, a smoke test in `tests/`, CI and a Stop hook. No application code exists yet; subpackages are added by the milestone that needs them. Two docs govern all work:
+M0 (repo setup) and M1 (LLM client) are done: `uv` tooling, CI, a Stop hook, and `src/drivethru/llm/` (the `LLMClient` protocol, neutral message/tool types, and an httpx-based `OllamaClient`). httpx is the only runtime dependency. The other subpackages are added by the milestone that needs them. Two docs govern all work:
 
 - `docs/PLAN.md`: the source of truth for scope, decisions and milestones. If a task is not in it, it is out of scope.
 - `DESIGN.md`: the UI design system (colours, typography, components, spacing). Read it before any frontend work and follow it exactly.
@@ -17,6 +17,8 @@ The project uses `uv` with Python 3.14 (decision D10). Never use bare `pip` or `
 uv sync                                          # create/update .venv from uv.lock
 uv run pytest                                    # full test suite
 uv run pytest tests/path/test_file.py::test_name # single test
+uv run pytest -m ollama                          # opt-in live test against local Ollama
+uv run python -m drivethru.llm                   # smoke: get a tool call from the D9 model
 uv add <pkg>            # runtime dependency (ask first, per PLAN rule 5)
 uv add --dev <pkg>      # dev-only dependency
 ```
