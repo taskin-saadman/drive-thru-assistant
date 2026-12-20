@@ -59,6 +59,7 @@ The backend is authoritative for agent state (Idle, Listening, Thinking, Speakin
 - Run `uv run pytest` before every commit and keep CI green.
 - A project Stop hook (`.claude/hooks/run-tests.sh`) runs `uv run --locked pytest` when Claude finishes a response; failures block the stop once so they get fixed. CI (`.github/workflows/tests.yml`) runs `uv sync --locked` and `uv run --locked pytest` on every push and pull request.
 - When a milestone is done, append a summary of what changed to `DEVLOG.md`.
+- After opening a milestone PR, run `/code-review medium <PR#> --comment` on it, fix the findings you agree with, and post a follow-up comment on the PR saying what was fixed and why.
 - Each version ships as a GitHub release with a semver tag (`v0.1.0`, ...).
 
 ## Commit messages
