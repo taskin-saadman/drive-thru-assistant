@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-Pre-code. The repo has planning docs plus tooling (`pyproject.toml`, `uv.lock`, `.python-version`, CI workflow, Stop hook); no `src/` package or `tests/` exist yet (milestone M0 creates them). Two docs govern all work:
+M0 (repo setup) is done: `uv` tooling, an empty `src/drivethru/` package, a smoke test in `tests/`, CI and a Stop hook. No application code exists yet; subpackages are added by the milestone that needs them. Two docs govern all work:
 
 - `docs/PLAN.md`: the source of truth for scope, decisions and milestones. If a task is not in it, it is out of scope.
 - `DESIGN.md`: the UI design system (colours, typography, components, spacing). Read it before any frontend work and follow it exactly.
@@ -21,7 +21,7 @@ uv add <pkg>            # runtime dependency (ask first, per PLAN rule 5)
 uv add --dev <pkg>      # dev-only dependency
 ```
 
-`uv.lock` is committed; CI and the Stop hook use `--locked`, so update the lock (`uv add`/`uv lock`) whenever `pyproject.toml` changes. The build backend is `uv_build`, which expects the package at `src/drivethru/__init__.py`; `uv sync` fails until M0 creates it. The README (written in M7) documents setup with `uv`.
+`uv.lock` is committed; CI and the Stop hook use `--locked`, so update the lock (`uv add`/`uv lock`) whenever `pyproject.toml` changes. The build backend is `uv_build`, which expects the package at `src/drivethru/__init__.py`. The README (written in M7) documents setup with `uv`.
 
 ## What is being built
 
@@ -55,7 +55,7 @@ The backend is authoritative for agent state (Idle, Listening, Thinking, Speakin
 - Stop and ask at any **Open** decision a milestone touches (D7, D8 before M2).
 - Do not add dependencies, change the repo layout in `docs/PLAN.md` §7, or start out-of-scope work without asking.
 - Run `uv run pytest` before every commit and keep CI green.
-- A project Stop hook (`.claude/hooks/run-tests.sh`) runs `uv run --locked pytest` when Claude finishes a response; failures block the stop once so they get fixed. CI (`.github/workflows/tests.yml`) runs `uv sync --locked` and `uv run --locked pytest` on every push. Both skip until `tests/` exists.
+- A project Stop hook (`.claude/hooks/run-tests.sh`) runs `uv run --locked pytest` when Claude finishes a response; failures block the stop once so they get fixed. CI (`.github/workflows/tests.yml`) runs `uv sync --locked` and `uv run --locked pytest` on every push and pull request.
 - When a milestone is done, append a summary of what changed to `DEVLOG.md`.
 - Each version ships as a GitHub release with a semver tag (`v0.1.0`, ...).
 
