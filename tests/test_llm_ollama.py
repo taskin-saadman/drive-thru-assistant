@@ -75,7 +75,7 @@ def test_request_serialises_tools_messages_and_options():
             "assistant",
             tool_calls=(ToolCall("add_item", {"item_id": "fries", "quantity": 2}, id="c1"),),
         ),
-        Message("tool", '{"ok": true}', tool_name="add_item"),
+        Message("tool", '{"ok": true}', tool_name="add_item", tool_call_id="c1"),
     ]
     make_client(handler, options={"temperature": 0}).chat(messages, tools=[ADD_ITEM])
 
@@ -98,11 +98,31 @@ def test_request_serialises_tools_messages_and_options():
             "role": "assistant",
             "content": "",
             "tool_calls": [
-                {"function": {"name": "add_item", "arguments": {"item_id": "fries", "quantity": 2}}}
+                {
+                    "id": "c1",
+                    "function": {"name": "add_item", "arguments": {"item_id": "fries", "quantity": 2}},
+                }
             ],
         },
-        {"role": "tool", "content": '{"ok": true}', "tool_name": "add_item"},
+        {"role": "tool", "content": '{"ok": true}', "tool_name": "add_item", "tool_call_id": "c1"},
     ]
+
+
+def test_request_omits_tool_call_ids_when_unset():
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["messages"] = json.loads(request.content)["messages"]
+        return reply({"content": "done"})
+
+    messages = [
+        Message("assistant", tool_calls=(ToolCall("add_item", {"item_id": "fries"}),)),
+        Message("tool", "ok", tool_name="add_item"),
+    ]
+    make_client(handler).chat(messages)
+
+    assert "id" not in seen["messages"][0]["tool_calls"][0]
+    assert "tool_call_id" not in seen["messages"][1]
 
 
 @pytest.mark.parametrize(

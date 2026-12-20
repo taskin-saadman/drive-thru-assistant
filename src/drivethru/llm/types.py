@@ -29,13 +29,17 @@ class Message:
     """One chat message.
 
     Assistant messages may carry `tool_calls`; tool-result messages
-    (`role="tool"`) set `tool_name` to the tool that produced `content`.
+    (`role="tool"`) set `tool_name` to the tool that produced `content`
+    and `tool_call_id` to the `ToolCall.id` they answer, so backends that
+    match results by id (llama.cpp's OpenAI-style server) can pair them
+    when one reply holds several calls.
     """
 
     role: Role
     content: str = ""
     tool_calls: tuple[ToolCall, ...] = field(default=())
     tool_name: str | None = None
+    tool_call_id: str | None = None
 
 
 @dataclass(frozen=True)

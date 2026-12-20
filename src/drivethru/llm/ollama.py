@@ -95,12 +95,18 @@ def _tool_to_wire(tool: ToolSpec) -> dict[str, Any]:
 def _message_to_wire(message: Message) -> dict[str, Any]:
     wire: dict[str, Any] = {"role": message.role, "content": message.content}
     if message.tool_calls:
-        wire["tool_calls"] = [
-            {"function": {"name": c.name, "arguments": c.arguments}}
-            for c in message.tool_calls
-        ]
+        wire["tool_calls"] = [_tool_call_to_wire(c) for c in message.tool_calls]
     if message.tool_name is not None:
         wire["tool_name"] = message.tool_name
+    if message.tool_call_id is not None:
+        wire["tool_call_id"] = message.tool_call_id
+    return wire
+
+
+def _tool_call_to_wire(call: ToolCall) -> dict[str, Any]:
+    wire: dict[str, Any] = {"function": {"name": call.name, "arguments": call.arguments}}
+    if call.id is not None:
+        wire["id"] = call.id
     return wire
 
 
