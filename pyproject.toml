@@ -1,0 +1,22 @@
+[project]
+name = "drivethru"
+version = "0.0.0"
+description = "Local, voice-only drive-thru ordering agent"
+license = "MIT"
+license-files = ["LICENSE"]
+# Python 3.14: the newest release in bugfix support whose wheels cover the whole
+# planned stack (faster-whisper/ctranslate2, piper-tts, silero-vad, onnxruntime,
+# torch, av, numpy, FastAPI). 3.15 lacks onnxruntime wheels; av and numpy need >=3.12.
+requires-python = ">=3.14,<3.15"
+# Runtime dependencies are added per milestone with `uv add`, after approval.
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=9.2"]
+
+[build-system]
+requires = ["uv_build>=0.12.18,<0.13"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
