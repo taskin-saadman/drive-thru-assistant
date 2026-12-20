@@ -22,3 +22,6 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Live-model tests need a running Ollama and GPU; CI and the Stop hook skip them.
+addopts = "-m 'not ollama'"
+markers = ["ollama: needs a running Ollama with the D9 model (run with -m ollama)"]
