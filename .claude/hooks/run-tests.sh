@@ -7,6 +7,13 @@ set -u
 
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}" || exit 0
 
+# jq reads stop_hook_active, the loop guard; without it the guard would
+# always read false and the hook could block every stop. Never block then.
+if ! command -v jq >/dev/null 2>&1; then
+  printf '%s\n' '{"systemMessage": "Stop hook: jq is not installed; tests were not run."}'
+  exit 0
+fi
+
 stop_hook_active=$(jq -r '.stop_hook_active // false' 2>/dev/null || echo false)
 
 # Nothing to run until the test suite exists (milestone M0 creates it).
