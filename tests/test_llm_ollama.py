@@ -1,5 +1,6 @@
 """Offline tests for OllamaClient; httpx.MockTransport stands in for Ollama."""
 
+import inspect
 import json
 
 import httpx
@@ -34,9 +35,12 @@ def reply(message: dict, status: int = 200) -> httpx.Response:
     return httpx.Response(status, json={"message": {"role": "assistant", **message}})
 
 
-def test_ollama_client_satisfies_llm_client_protocol():
-    client: LLMClient = make_client(lambda r: reply({"content": "hi"}))
-    assert client.chat([Message("user", "hello")]) == ChatResponse("hi")
+def test_ollama_client_conforms_to_llm_client_protocol():
+    # isinstance only checks that `chat` exists; the signature comparison
+    # catches drift in parameter names, defaults and annotations, which
+    # CI would otherwise miss because it runs no type checker.
+    assert isinstance(make_client(lambda r: reply({"content": "hi"})), LLMClient)
+    assert inspect.signature(OllamaClient.chat) == inspect.signature(LLMClient.chat)
 
 
 def test_request_always_disables_thinking_and_streaming():
