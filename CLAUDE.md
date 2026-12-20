@@ -31,7 +31,7 @@ A local, voice-only drive-thru ordering web app (v0.1.0 is a skeleton prototype)
 
 Per turn: audio → VAD endpoint → STT → `Retriever` returns top-k menu items → `LLMClient` (Ollama) with tools → cart update → reply text → TTS → audio. One turn at a time: the mic is closed while the agent speaks.
 
-- `llm/`: `LLMClient` interface plus an Ollama adapter (a llama.cpp adapter with grammar-constrained JSON comes in v0.2.0, so keep the interface backend-agnostic).
+- `llm/`: `LLMClient` interface plus an Ollama adapter for `qwen3.5:4b`, always called with `think: false` (D9) (a llama.cpp adapter with grammar-constrained JSON comes in v0.2.0, so keep the interface backend-agnostic).
 - `menu/`: menu loading and item model. Until open decisions D7/D8 (menu source and storage format) are made, use the hand-entered fixture `data/fixtures/menu_sample.json` (~15 items).
 - `retrieval/`: `Retriever` interface plus a simple v0.1 implementation; only retrieved items are passed to the LLM.
 - `cart/`: order state and the agent tools `search_menu`, `add_item`, `update_item`, `remove_item`, `get_order`. Line items, sizes, quantities, modifiers and totals are computed in code.
@@ -52,7 +52,7 @@ The backend is authoritative for agent state (Idle, Listening, Thinking, Speakin
 
 - One milestone (M0–M7) per branch, one PR into `main`. Use plan mode before writing code for a milestone and wait for approval.
 - Branch names: `m<N>-<short-kebab-name>`, e.g. `m0-repo-setup`, `m1-llm-client`, `m2-menu-cart`.
-- Stop and ask at any **Open** decision a milestone touches (D7, D8 before M2; D9, the Ollama model, in M1).
+- Stop and ask at any **Open** decision a milestone touches (D7, D8 before M2).
 - Do not add dependencies, change the repo layout in `docs/PLAN.md` §7, or start out-of-scope work without asking.
 - Run `uv run pytest` before every commit and keep CI green.
 - A project Stop hook (`.claude/hooks/run-tests.sh`) runs `uv run --locked pytest` when Claude finishes a response; failures block the stop once so they get fixed. CI (`.github/workflows/tests.yml`) runs `uv sync --locked` and `uv run --locked pytest` on every push. Both skip until `tests/` exists.

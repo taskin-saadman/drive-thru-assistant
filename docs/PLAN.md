@@ -28,7 +28,7 @@ A local web app where a customer orders from the McDonald's menu entirely by voi
 | D6 | Order state (cart, totals) lives in code, not in the LLM's context | Decided |
 | D7 | Menu data source, scraping method and ETL pipeline | **Open**, decide before M2 |
 | D8 | Menu storage format: JSON, JSONL or SQLite | **Open**, decide with D7 |
-| D9 | Ollama model choice (3 to 4B instruct with tool calling, Q4) | **Open**, decide in M1 |
+| D9 | Ollama model: `qwen3.5:4b` (Q4_K_M, supports tool calling) with thinking disabled: every request sends `think: false` | Decided |
 | D10 | Python 3.14, managed with `uv`: `pyproject.toml`, committed `uv.lock` and `.python-version`; dependencies added with `uv add`, commands run with `uv run` | Decided |
 
 Until D7 and D8 are decided, development uses a hand-entered fixture of about 15 items in `data/fixtures/menu_sample.json`.
@@ -78,7 +78,7 @@ Each milestone is one branch and one PR into `main`. Stop at every **Open** deci
 | # | Milestone | Done when |
 | --- | --- | --- |
 | M0 | Repo setup with `uv` (D10): `pyproject.toml`, `uv.lock`, `src/` layout, pytest, GitHub Actions running tests | CI passes on an empty test |
-| M1 | Ollama wired up behind an `LLMClient` interface; pick model (D9) | A script gets a tool call back from the model |
+| M1 | Ollama wired up behind an `LLMClient` interface, using the D9 model | A script gets a tool call back from the model |
 | M2 | Menu loader over the fixture; cart model and tools with unit tests | `pytest` covers add, update, remove and totals |
 | M3 | Retrieval: index item text, return top-k for a query, behind a `Retriever` interface | Query "large fries" returns the fries item first |
 | M4 | Agent loop: retrieval, then LLM with tools, then cart update, then reply; order phases (taking items, confirming end of items, final read-back, done) tracked in code | Automated tests that feed transcripts to the agent (tests only, never user-facing) cover a 3-item order, the "anything else?" check, and a correction during read-back |
