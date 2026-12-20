@@ -61,6 +61,7 @@ The backend is authoritative for agent state (Idle, Listening, Thinking, Speakin
 - When a milestone is done, append a summary of what changed to `DEVLOG.md`.
 - After opening a milestone PR, run `/code-review medium <PR#> --comment` on it, fix the findings you agree with, and post a follow-up comment on the PR saying what was fixed and why.
 - Each version ships as a GitHub release with a semver tag (`v0.1.0`, ...).
+- After a PR is merged into `main`, update the GitHub wiki (`git@github.com:taskin-saadman/drive-thru-assistant.wiki.git`, a separate repo cloned outside this working tree): add or update the milestone's page (what was built, design decisions and why, how to verify, PR link), and keep `Home`, `Milestones`, `Architecture`, `Decisions` and `_Sidebar` current. Write in a professional, explanatory tone for someone new to the project. The wiki follows the same attribution rule as the app: no McDonald's mention outside `README.md`.
 
 ## Commit messages
 
