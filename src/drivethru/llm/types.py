@@ -8,7 +8,9 @@ Role = Literal["system", "user", "assistant", "tool"]
 
 @dataclass(frozen=True)
 class ToolSpec:
-    """A tool the model may call. `parameters` is a JSON Schema object."""
+    """Specification of a tool the model may call. `parameters` is a JSON Schema object.
+    Example tools for a drive-thru assistant: add_item, remove_item, update_item, etc.
+    """
 
     name: str
     description: str

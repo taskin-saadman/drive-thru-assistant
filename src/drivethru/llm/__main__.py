@@ -34,7 +34,8 @@ SYSTEM_PROMPT = (
     "call add_item. Never state prices."
 )
 
-DEFAULT_PROMPT = "Add two large fries to my order"
+DEFAULT_PROMPT = "Add two large fries to my order" #for the sake of smoke testing
+#smoke test: a quick test to check if the basic functionality of the system is working as expected. In this case, it checks if the model can handle a simple prompt and return a tool call.
 
 
 def main(argv: list[str] | None = None) -> int:
