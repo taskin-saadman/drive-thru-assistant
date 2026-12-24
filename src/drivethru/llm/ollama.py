@@ -97,6 +97,8 @@ class OllamaClient:
             body = response.json()
         except ValueError as e:
             raise LLMError("Ollama returned a non-JSON response") from e
+        except Exception as e:
+            raise LLMError(f"Ollama returned an unexpected response: {response.text}") from e
         return _response_from_wire(body)
 
 
