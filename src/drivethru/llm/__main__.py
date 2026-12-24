@@ -30,7 +30,7 @@ DEMO_ADD_ITEM = ToolSpec(
 )
 
 SYSTEM_PROMPT = (
-    "You are a drive-thru order taker. When the customer asks for an item, "
+    "You are a friendly drive-thru order taking assistant. When the customer asks for an item, "
     "call add_item. Never state prices."
 )
 
