@@ -1,7 +1,7 @@
 # PLAN.md: Drive-Thru Voice Ordering Agent
 
 > Source of truth for scope. If a task is not in this file, it is out of scope.
-> UI look and feel is governed by `DESIGN.md` (project root). Read it before any frontend work.
+> UI look and feel is governed by [`DESIGN.md`](/DESIGN.md) (project root). Read it before any frontend work.
 
 ## 1. Goal
 
