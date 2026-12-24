@@ -3,7 +3,7 @@ import json
 from collections.abc import Sequence
 from typing import Any, Self
 
-import httpx #used this because it supports async requests, connection pooling, and more.
+import httpx  # plain HTTP that also fits llama.cpp's server; MockTransport fakes Ollama in tests
 
 from drivethru.llm.client import LLMError
 from drivethru.llm.types import ChatResponse, Message, ToolCall, ToolSpec
@@ -97,8 +97,6 @@ class OllamaClient:
             body = response.json()
         except ValueError as e:
             raise LLMError("Ollama returned a non-JSON response") from e
-        except Exception as e:
-            raise LLMError(f"Ollama returned an unexpected response: {response.text}") from e
         return _response_from_wire(body)
 
 
