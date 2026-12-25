@@ -13,6 +13,7 @@ from drivethru.cart.order import MAX_QUANTITY, CartError, LineItem, Order
 from drivethru.llm.types import ToolSpec
 from drivethru.menu import MenuError, format_cents
 from drivethru.menu.models import MenuItem
+from drivethru.retrieval import BM25Retriever, Retriever
 
 SEARCH_LIMIT = 10
 
@@ -25,7 +26,7 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="search_menu",
         description=(
-            "Find menu items whose name or category contains the query. "
+            "Find menu items matching the words in the query, best match first. "
             "Returns item ids, sizes, meal availability and prices."
         ),
         parameters={
@@ -93,8 +94,11 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
 class CartTools:
     """Dispatches tool calls against one `Order`."""
 
-    def __init__(self, order: Order) -> None:
+    def __init__(self, order: Order, retriever: Retriever | None = None) -> None:
         self.order = order
+        self.retriever: Retriever = (
+            retriever if retriever is not None else BM25Retriever(order.menu)
+        )
         self._handlers: dict[str, Callable[..., dict[str, Any]]] = {
             "search_menu": self._search_menu,
             "add_item": self._add_item,
@@ -127,7 +131,7 @@ class CartTools:
         if not isinstance(query, str):
             raise CartError("query must be a string")
         # Ask for one extra match so we know whether the list was cut short.
-        found = self.order.menu.search(query, limit=SEARCH_LIMIT + 1)
+        found = self.retriever.search(query, k=SEARCH_LIMIT + 1)
         return {
             "matches": [_item_view(item) for item in found[:SEARCH_LIMIT]],
             "truncated": len(found) > SEARCH_LIMIT,
