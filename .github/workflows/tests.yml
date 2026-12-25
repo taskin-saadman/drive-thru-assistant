@@ -29,3 +29,18 @@ jobs:
 
       - name: Run tests
         run: uv run --locked pytest
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      # Catches packaging breaks (src layout, included files) that the tests,
+      # which run from the source tree, would not notice.
+      - name: Build sdist and wheel
+        run: uv build --out-dir "$RUNNER_TEMP/dist"
