@@ -107,18 +107,3 @@ class Menu:
         except KeyError:
             raise MenuError(f"no menu item with id {item_id!r}") from None
 
-    def search(self, query: str, limit: int = 10) -> tuple[MenuItem, ...]:
-        """Items whose name or category contains `query` (case-insensitive).
-
-        This is a plain substring match for v0.1.0. M3 replaces it with
-        the `Retriever` interface.
-        """
-        needle = query.strip().lower()
-        if not needle:
-            return ()
-        hits = [
-            item
-            for item in self.items
-            if needle in item.name.lower() or needle in item.category.lower()
-        ]
-        return tuple(hits[:limit])

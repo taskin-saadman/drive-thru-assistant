@@ -73,11 +73,11 @@ def test_search_menu_flags_truncated_results(tools):
     """When more than the limit matches, the result says it was cut short.
 
     Must hold:
-    - Searching "e" (which matches more than 10 items) returns exactly 10 matches.
+    - Searching "regular" (which matches 11 items) returns exactly 10 matches.
     - `truncated` is True.
     - Searching "big mac" (one match) returns `truncated` False.
     """
-    many = tools.call("search_menu", {"query": "e"})
+    many = tools.call("search_menu", {"query": "regular"})
     assert len(many["matches"]) == 10
     assert many["truncated"] is True
     assert tools.call("search_menu", {"query": "big mac"})["truncated"] is False

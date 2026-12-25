@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-M0 (repo setup) and M1 (LLM client) are done: `uv` tooling, CI, a Stop hook, and `src/drivethru/llm/` (the `LLMClient` protocol, neutral message/tool types, and an httpx-based `OllamaClient`). httpx is the only runtime dependency. The other subpackages are added by the milestone that needs them. Two docs govern all work:
+M0 (repo setup), M1 (LLM client), M2 (menu and cart) and M3 (retrieval) are done: `uv` tooling, CI, a Stop hook, `src/drivethru/llm/` (the `LLMClient` protocol, neutral message/tool types, and an httpx-based `OllamaClient`), `src/drivethru/menu/` and `src/drivethru/cart/`, and `src/drivethru/retrieval/` (the `Retriever` protocol and a stdlib BM25 implementation). httpx is the only runtime dependency. The other subpackages are added by the milestone that needs them. Two docs govern all work:
 
 - `docs/PLAN.md`: the source of truth for scope, decisions and milestones. If a task is not in it, it is out of scope.
 - `DESIGN.md`: the UI design system (colours, typography, components, spacing). Read it before any frontend work and follow it exactly.

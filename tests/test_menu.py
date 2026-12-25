@@ -32,20 +32,6 @@ def test_get_unknown_item_raises():
         load_menu(FIXTURE).get("nope")
 
 
-def test_search_matches_name_and_category_case_insensitively():
-    menu = load_menu(FIXTURE)
-    assert [i.id for i in menu.search("BIG MAC")] == ["big-mac"]
-    assert "coke" in [i.id for i in menu.search("drinks")]
-
-
-def test_search_blank_query_returns_nothing():
-    assert load_menu(FIXTURE).search("   ") == ()
-
-
-def test_search_respects_limit():
-    assert len(load_menu(FIXTURE).search("s", limit=2)) == 2
-
-
 def test_format_cents():
     assert format_cents(855) == "$8.55"
     assert format_cents(250) == "$2.50"
