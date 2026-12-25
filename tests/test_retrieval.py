@@ -110,11 +110,34 @@ def test_ties_keep_menu_order():
     assert ids(retriever.search("widget")) == ["a", "b"]
 
 
-def test_mc_prefix_is_optional_in_queries():
-    """"Chicken" finds McChicken, and "chicken" finds the McNuggets item.
+def test_mc_prefix_is_optional_in_queries(retriever):
+    """"chicken" finds both McChicken and the McNuggets item.
 
     Must hold:
-    - The McChicken item is returned for "chicken".
+    - "chicken" returns McChicken and the McNuggets item.
     """
-    retriever = BM25Retriever(load_menu(FIXTURE))
-    assert "mcchicken" in ids(retriever.search("chicken", k=10))
+    found = ids(retriever.search("chicken", k=10))
+    assert "mcchicken" in found
+    assert "chicken-mcnuggets-6" in found
+
+
+@pytest.mark.parametrize("query", ["pie", "pies", "apple pies"])
+def test_pie_singular_and_plural_both_match(retriever, query):
+    """"pie" and "pies" both find Hot Apple Pie.
+
+    Must hold:
+    - The first result for each query is hot-apple-pie.
+    """
+    assert retriever.search(query)[0].id == "hot-apple-pie"
+
+
+def test_accents_are_ignored():
+    """"creme" finds "Crème Brûlée", and "brulee" does too.
+
+    Must hold:
+    - Both unaccented queries return the item first.
+    """
+    item = MenuItem(id="creme-brulee", name="Crème Brûlée", category="desserts", sizes={"regular": 1})
+    retriever = BM25Retriever(Menu((item,)))
+    assert ids(retriever.search("creme"))[0] == "creme-brulee"
+    assert ids(retriever.search("brulee"))[0] == "creme-brulee"

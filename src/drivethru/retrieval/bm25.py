@@ -8,6 +8,7 @@ few light normalisation steps so that "cheese burger", "nuggets" and
 
 import math
 import re
+import unicodedata
 from collections import Counter
 
 from drivethru.menu.models import Menu, MenuItem
@@ -20,27 +21,41 @@ _WORD = re.compile(r"[a-z0-9]+")
 
 # Filler words that carry no menu meaning. "o" is here so that "Filet-O-Fish"
 # and "filet o fish" both reduce to "filet" and "fish".
+# These words are usually used by customers when ordering, but they don't help us find the right menu item.
 _STOPWORDS = frozenset(
     {
         "a", "an", "and", "the", "i", "id", "of", "o", "or", "to", "for", "with",
         "can", "could", "would", "please", "get", "want", "like", "it", "is",
         "my", "some", "just", "that", "me", "no", "yes", "sure",
+        "this", "these", "those", "its",
     }
 )  # fmt: skip
 
 
 def _stem(word: str) -> str:
-    """Reduce plurals so that "burgers" matches "burger" and "fries" matches "fry"."""
+    """Reduce words to one form so that plurals and spellings match.
+
+    "burgers" -> "burger", "fries" and "fry" -> "fry", "pies" and "pie" -> "py".
+    The same rule runs on items and queries, so any consistent mapping works.
+    """
     if len(word) > 3 and word.endswith("ies"):
         return word[:-3] + "y"
+    if len(word) > 2 and word.endswith("ie"):
+        return word[:-2] + "y"
     if len(word) > 3 and word.endswith("s") and not word.endswith("ss"):
         return word[:-1]
     return word
 
 
+def _fold(text: str) -> str:
+    """Lower-case `text` and strip accents, so "Crème" matches "creme"."""
+    decomposed = unicodedata.normalize("NFKD", text.lower())
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
 def _words(text: str) -> list[str]:
     """Lower-case words of `text`, without filler words and with plurals reduced."""
-    return [_stem(w) for w in _WORD.findall(text.lower()) if w not in _STOPWORDS]
+    return [_stem(w) for w in _WORD.findall(_fold(text)) if w not in _STOPWORDS]
 
 
 def _add_word(counts: Counter[str], word: str, weight: float) -> None:
