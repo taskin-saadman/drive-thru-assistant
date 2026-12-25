@@ -118,3 +118,31 @@ def test_load_rejects_bad_modifier(tmp_path):
     }
     with pytest.raises(MenuError, match="'price_cents'"):
         load_menu(write_menu(tmp_path, [item]))
+
+
+def test_bad_modifier_error_names_its_item(tmp_path):
+    """A modifier error says which item it belongs to.
+
+    Must hold:
+    - A modifier missing its name raises a `MenuError` that mentions item 'x'
+      and the missing field, so the bad entry can be found in the file.
+    """
+    item = {
+        "id": "x",
+        "name": "X",
+        "category": "c",
+        "sizes": {"regular": 1},
+        "modifiers": [{"id": "m", "price_cents": 1}],
+    }
+    with pytest.raises(MenuError, match="item 'x' modifier is missing 'name'"):
+        load_menu(write_menu(tmp_path, [item]))
+
+
+def test_menu_item_is_hashable():
+    """Menu items can be hashed, so they work in sets and as dict keys.
+
+    Must hold:
+    - `hash(MenuItem)` does not raise, even though it holds dict fields.
+    """
+    item = MenuItem(id="a", name="A", category="c", sizes={"regular": 100})
+    assert isinstance(hash(item), int)

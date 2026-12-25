@@ -55,8 +55,9 @@ class MenuItem:
     id: str
     name: str
     category: str
-    sizes: dict[str, int]
-    meal_sizes: dict[str, int] = field(default_factory=dict)
+    # Dict fields are left out of the hash so MenuItem stays hashable.
+    sizes: dict[str, int] = field(hash=False)
+    meal_sizes: dict[str, int] = field(default_factory=dict, hash=False)
     modifiers: tuple[Modifier, ...] = ()
 
     def __post_init__(self) -> None:

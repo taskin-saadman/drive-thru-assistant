@@ -37,7 +37,7 @@ def _parse_item(raw: Any) -> MenuItem:
         raise MenuError("each menu item must be an object")
     item_id = raw.get("id", "<missing id>")
     try:
-        modifiers = tuple(_parse_modifier(m) for m in raw.get("modifiers", []))
+        modifiers = tuple(_parse_modifier(m, item_id) for m in raw.get("modifiers", []))
         return MenuItem(
             id=raw["id"],
             name=raw["name"],
@@ -52,15 +52,18 @@ def _parse_item(raw: Any) -> MenuItem:
         raise MenuError(f"item {item_id!r} is malformed: {exc}") from None
 
 
-def _parse_modifier(raw: Any) -> Modifier:
+def _parse_modifier(raw: Any, item_id: Any) -> Modifier:
     """
     Parse a raw modifier from the JSON file into a `Modifier` object.
+    `item_id` is only used to give error messages item context.
     """
     if not isinstance(raw, dict):
-        raise MenuError("each modifier must be an object")
+        raise MenuError(f"item {item_id!r} has a modifier that is not an object")
     try:
         return Modifier(
             id=raw["id"], name=raw["name"], price_cents=raw["price_cents"]
         )
     except KeyError as exc:
-        raise MenuError(f"modifier is missing {exc.args[0]!r}") from None
+        raise MenuError(
+            f"item {item_id!r} modifier is missing {exc.args[0]!r}"
+        ) from None
