@@ -75,7 +75,7 @@
   uses it for `search_menu`. The substring `Menu.search` is removed.
 - "large fries" ranks the fries item first (M3 done criterion). Tests in
   `tests/test_retrieval.py` cover phrasings, ties, `k` and blank or filler
-  queries. `uv run pytest`: 112 passed.
+  queries. `uv run pytest`: 116 passed.
 - Known gaps: no synonyms ("soda" for "coke"), no phonetic matching, no
   hybrid retrieval. These are v0.3.0 (PLAN section 6). Whole words only:
   "cheese" does not find "Cheeseburger" (it finds items with cheese as a
