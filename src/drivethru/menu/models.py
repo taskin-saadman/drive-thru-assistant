@@ -19,6 +19,10 @@ def format_cents(cents: int) -> str:
 
 
 def _check_price(value: object, what: str) -> int:
+    """
+    Check that `value` is a non-negative integer number of cents, and return it.
+    Raise `MenuError` if not.
+    """
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise MenuError(f"{what} must be a non-negative integer number of cents")
     return value

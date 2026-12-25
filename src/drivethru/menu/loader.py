@@ -30,6 +30,9 @@ def load_menu(path: Path) -> Menu:
 
 
 def _parse_item(raw: Any) -> MenuItem:
+    """
+    Parse a raw menu item from the JSON file into a `MenuItem` object.
+    """
     if not isinstance(raw, dict):
         raise MenuError("each menu item must be an object")
     item_id = raw.get("id", "<missing id>")
@@ -50,6 +53,9 @@ def _parse_item(raw: Any) -> MenuItem:
 
 
 def _parse_modifier(raw: Any) -> Modifier:
+    """
+    Parse a raw modifier from the JSON file into a `Modifier` object.
+    """
     if not isinstance(raw, dict):
         raise MenuError("each modifier must be an object")
     try:
