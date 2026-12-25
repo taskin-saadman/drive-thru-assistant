@@ -34,3 +34,26 @@
   `uv run pytest -m ollama`.
 - Noted for later: the model loads 39% on CPU / 61% on GPU on the 4 GB
   card (4096 context). Latency is out of scope for v0.1.0.
+
+## M2: menu and cart (2026-12-25)
+
+- D7 and D8 decided: v0.1.0 uses a hand-curated JSON fixture of 15
+  popular items (`data/fixtures/menu_sample.json`), with approximate,
+  unverified prices and breakfast excluded. Full menu ETL moves to v0.2.0.
+- `src/drivethru/menu/`: frozen item, size and modifier models with
+  integer-cent prices. Items have à la carte `sizes` and optional
+  `meal_sizes`, where a meal is a main with fries and a drink. `Menu`
+  indexes items and does a case-insensitive substring search (M3 replaces
+  it). `load_menu` validates the file and reports errors with item context.
+- `src/drivethru/cart/`: `Order` holds line items (size, meal flag,
+  quantity, modifiers) and computes every price from the menu. Switching
+  a line to or from a meal re-resolves the size and rejects one that does
+  not fit. `CartTools` exposes `search_menu`, `add_item`, `update_item`,
+  `remove_item` and `get_order` as `ToolSpec`s. Errors come back as
+  `{"error": ...}` for the model to read.
+- Tests cover loading and validation, add/update/remove, meal and
+  modifier pricing, rejected options (which leave the order unchanged),
+  and the tool results. `uv run pytest`: 80 passed.
+- Known gaps: prices are approximate, the modifier list is a small
+  subset, and meal drink swaps are not modelled. Real menu data arrives
+  with D7/D8 in v0.2.0.

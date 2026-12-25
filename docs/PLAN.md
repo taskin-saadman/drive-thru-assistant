@@ -26,12 +26,12 @@ A local web app where a customer orders from the McDonald's menu entirely by voi
 | D4 | Real McDonald's Australia menu; README states all food items belong to McDonald's Australia Limited | Decided |
 | D5 | Every version ships as a GitHub release with a semver tag (`v0.1.0`, `v0.2.0`, ...) | Decided |
 | D6 | Order state (cart, totals) lives in code, not in the LLM's context | Decided |
-| D7 | Menu data source, scraping method and ETL pipeline | **Open**, decide before M2 |
-| D8 | Menu storage format: JSON, JSONL or SQLite | **Open**, decide with D7 |
+| D7 | Menu data source: for v0.1.0, a hand-curated fixture of 15 popular items (prices approximate, no ETL or scraping); full menu ETL deferred to v0.2.0 | Decided |
+| D8 | Menu storage format: JSON (`data/fixtures/menu_sample.json`) | Decided |
 | D9 | Ollama model: `qwen3.5:4b` (Q4_K_M, supports tool calling) with thinking disabled: every request sends `think: false` | Decided |
 | D10 | Python 3.14, managed with `uv`: `pyproject.toml`, committed `uv.lock` and `.python-version`; dependencies added with `uv add`, commands run with `uv run` | Decided |
 
-Until D7 and D8 are decided, development uses a hand-entered fixture of about 15 items in `data/fixtures/menu_sample.json`.
+The v0.1.0 menu is the hand-entered fixture of 15 popular items in `data/fixtures/menu_sample.json`. Breakfast is excluded.
 
 ## 4. v0.1.0 scope: skeleton prototype
 
@@ -46,7 +46,7 @@ Until D7 and D8 are decided, development uses a hand-entered fixture of about 15
   4. The agent never ends the order without this check.
 - Basic RAG: retrieve relevant menu items for each customer turn and pass only those to the LLM.
 - Agent tools: `search_menu`, `add_item`, `update_item`, `remove_item`, `get_order`.
-- Cart with line items, sizes, quantities, modifiers and a total computed in code.
+- Cart with line items, sizes, quantities, modifiers and a total computed in code. A meal is a main with fries and a drink, priced per meal size (small, medium, large).
 - Read-only screen: live order panel plus captions of what was heard and said (display only, no input field).
 - Responsive agent-state indicator, always visible, so the customer knows whose turn it is:
 
