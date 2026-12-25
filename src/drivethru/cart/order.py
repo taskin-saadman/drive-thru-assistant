@@ -12,6 +12,9 @@ from drivethru.menu import Menu, MenuError
 from drivethru.menu.models import MenuItem
 
 
+MAX_QUANTITY = 99  # most units of one line a customer can order at once
+
+
 class CartError(Exception):
     """A request the cart cannot honour: unknown line, bad size, bad option."""
 
@@ -142,8 +145,12 @@ class Order:
             item = self._menu.get(item_id)
         except MenuError as exc:
             raise CartError(str(exc)) from None
-        if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
-            raise CartError("quantity must be a whole number of at least 1")
+        if (
+            isinstance(quantity, bool)
+            or not isinstance(quantity, int)
+            or not 1 <= quantity <= MAX_QUANTITY
+        ):
+            raise CartError(f"quantity must be a whole number from 1 to {MAX_QUANTITY}")
         if not isinstance(meal, bool):
             raise CartError("meal must be true or false")
         resolved_size = _resolve_size(item, size, meal)

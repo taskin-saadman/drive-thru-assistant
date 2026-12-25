@@ -9,7 +9,7 @@ import inspect
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from drivethru.cart.order import CartError, LineItem, Order
+from drivethru.cart.order import MAX_QUANTITY, CartError, LineItem, Order
 from drivethru.llm.types import ToolSpec
 from drivethru.menu import MenuError, format_cents
 from drivethru.menu.models import MenuItem
@@ -47,7 +47,7 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
             "properties": {
                 "item_id": {"type": "string"},
                 "size": {"type": "string", "description": _SIZE_DOC},
-                "quantity": {"type": "integer", "minimum": 1},
+                "quantity": {"type": "integer", "minimum": 1, "maximum": MAX_QUANTITY},
                 "meal": {"type": "boolean"},
                 "modifiers": {
                     "type": "array",
@@ -66,7 +66,7 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
             "properties": {
                 "line_id": {"type": "integer"},
                 "size": {"type": "string", "description": _SIZE_DOC},
-                "quantity": {"type": "integer", "minimum": 1},
+                "quantity": {"type": "integer", "minimum": 1, "maximum": MAX_QUANTITY},
                 "meal": {"type": "boolean"},
                 "modifiers": {"type": "array", "items": {"type": "string"}},
             },

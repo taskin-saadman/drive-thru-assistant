@@ -278,16 +278,40 @@ def test_repeated_modifier_rejected(order):
         order.add("big-mac", modifiers=["bacon", "bacon"])
 
 
-@pytest.mark.parametrize("bad", [0, -1, 1.5, "2", True])
+@pytest.mark.parametrize("bad", [0, -1, 1.5, "2", True, 100, 10**12])
 def test_bad_quantity_rejected(order, bad):
-    """Quantity must be a whole number of at least 1; anything else raises `CartError`.
+    """Quantity must be a whole number from 1 to 99; anything else raises `CartError`.
 
-    Must hold, for each parametrised value (0, -1, 1.5, "2", True):
+    Must hold, for each parametrised value (0, -1, 1.5, "2", True, 100, 10**12):
     - `add(..., quantity=bad)` raises a `CartError` containing "quantity".
     - Booleans are rejected even though `bool` is a subclass of `int`.
+    - Values above 99 are rejected, so a line total cannot grow without limit.
     """
     with pytest.raises(CartError, match="quantity"):
         order.add("apple-slices", quantity=bad)
+
+
+def test_quantity_at_cap_is_accepted(order):
+    """A quantity of exactly 99 is allowed.
+
+    Must hold:
+    - `add(..., quantity=99)` succeeds and the line total is 99 times the unit price.
+    """
+    line = order.add("apple-slices", quantity=99)
+    assert order.line_total_cents(line) == 99 * 395
+
+
+def test_update_quantity_above_cap_rejected(order):
+    """Updating a line to more than 99 is rejected and leaves the line unchanged.
+
+    Must hold:
+    - `update(line_id, quantity=100)` raises a `CartError` containing "quantity".
+    - The line keeps its previous quantity of 1.
+    """
+    line = order.add("apple-slices")
+    with pytest.raises(CartError, match="quantity"):
+        order.update(line.line_id, quantity=100)
+    assert order.get_line(line.line_id).quantity == 1
 
 
 def test_non_boolean_meal_rejected(order):
