@@ -64,9 +64,39 @@ def test_search_menu_no_match_is_empty_list(tools):
     """A query with no matching items returns an empty match list, not an error.
 
     Must hold:
-    - Searching "pizza" returns exactly `{"matches": []}`.
+    - Searching "pizza" returns no matches and `truncated` is False.
     """
-    assert tools.call("search_menu", {"query": "pizza"}) == {"matches": []}
+    assert tools.call("search_menu", {"query": "pizza"}) == {"matches": [], "truncated": False}
+
+
+def test_search_menu_flags_truncated_results(tools):
+    """When more than the limit matches, the result says it was cut short.
+
+    Must hold:
+    - Searching "e" (which matches more than 10 items) returns exactly 10 matches.
+    - `truncated` is True.
+    - Searching "big mac" (one match) returns `truncated` False.
+    """
+    many = tools.call("search_menu", {"query": "e"})
+    assert len(many["matches"]) == 10
+    assert many["truncated"] is True
+    assert tools.call("search_menu", {"query": "big mac"})["truncated"] is False
+
+
+def test_handler_bug_is_not_reported_as_bad_arguments(tools, monkeypatch):
+    """A TypeError raised inside a handler propagates; it is not turned into a model-facing error.
+
+    Must hold:
+    - When a handler itself raises TypeError, `call` lets it through, so a
+      real bug is not reported to the model as "invalid arguments".
+    """
+
+    def broken_handler():
+        raise TypeError("internal bug")
+
+    monkeypatch.setitem(tools._handlers, "get_order", broken_handler)
+    with pytest.raises(TypeError, match="internal bug"):
+        tools.call("get_order", {})
 
 
 def test_search_menu_rejects_non_string_query(tools):

@@ -5,6 +5,7 @@ so the model can read them and try again; they are never raised to the caller.
 Prices in results come from the menu and the cart, never from the model.
 """
 
+import inspect
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -110,18 +111,27 @@ class CartTools:
         handler = self._handlers.get(name)
         if handler is None:
             return {"error": f"unknown tool {name!r}"}
+        kwargs = dict(arguments or {})
+        # Bind first, so a TypeError raised inside a handler is not mistaken
+        # for a bad argument from the model.
         try:
-            return handler(**dict(arguments or {}))
-        except (CartError, MenuError) as exc:
-            return {"error": str(exc)}
+            inspect.signature(handler).bind(**kwargs)
         except TypeError as exc:
             return {"error": f"invalid arguments for {name}: {exc}"}
+        try:
+            return handler(**kwargs)
+        except (CartError, MenuError) as exc:
+            return {"error": str(exc)}
 
     def _search_menu(self, query: str) -> dict[str, Any]:
         if not isinstance(query, str):
             raise CartError("query must be a string")
-        items = self.order.menu.search(query, limit=SEARCH_LIMIT)
-        return {"matches": [_item_view(item) for item in items]}
+        # Ask for one extra match so we know whether the list was cut short.
+        found = self.order.menu.search(query, limit=SEARCH_LIMIT + 1)
+        return {
+            "matches": [_item_view(item) for item in found[:SEARCH_LIMIT]],
+            "truncated": len(found) > SEARCH_LIMIT,
+        }
 
     def _add_item(
         self,
