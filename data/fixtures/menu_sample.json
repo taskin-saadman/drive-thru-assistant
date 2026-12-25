@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "currency": "AUD",
+  "note": "Hand-curated v0.1.0 fixture: 15 popular items, prices approximate and not verified (D7). All prices are in cents.",
+  "items": [
+    {
+      "id": "big-mac",
+      "name": "Big Mac",
+      "category": "burgers",
+      "sizes": {"regular": 855},
+      "meal_sizes": {"small": 1330, "medium": 1430, "large": 1530},
+      "modifiers": [
+        {"id": "bacon", "name": "Bacon", "price_cents": 200},
+        {"id": "extra-cheese", "name": "Extra cheese", "price_cents": 150},
+        {"id": "extra-patty", "name": "Extra patty", "price_cents": 220}
+      ]
+    },
+    {
+      "id": "quarter-pounder",
+      "name": "Quarter Pounder",
+      "category": "burgers",
+      "sizes": {"regular": 915},
+      "meal_sizes": {"small": 1330, "medium": 1430, "large": 1530},
+      "modifiers": [
+        {"id": "bacon", "name": "Bacon", "price_cents": 200}
+      ]
+    },
+    {
+      "id": "double-quarter-pounder",
+      "name": "Double Quarter Pounder",
+      "category": "burgers",
+      "sizes": {"regular": 1200},
+      "meal_sizes": {"small": 1625, "medium": 1725, "large": 1825},
+      "modifiers": [
+        {"id": "bacon", "name": "Bacon", "price_cents": 200}
+      ]
+    },
+    {
+      "id": "cheeseburger",
+      "name": "Cheeseburger",
+      "category": "burgers",
+      "sizes": {"regular": 500},
+      "meal_sizes": {"small": 975, "medium": 1075, "large": 1175},
+      "modifiers": [
+        {"id": "bacon", "name": "Bacon", "price_cents": 200}
+      ]
+    },
+    {
+      "id": "mcchicken",
+      "name": "McChicken",
+      "category": "chicken and fish",
+      "sizes": {"regular": 800},
+      "meal_sizes": {"small": 1275, "medium": 1375, "large": 1475},
+      "modifiers": [
+        {"id": "bacon", "name": "Bacon", "price_cents": 200},
+        {"id": "cheese", "name": "Cheese", "price_cents": 150}
+      ]
+    },
+    {
+      "id": "mccrispy",
+      "name": "McCrispy",
+      "category": "chicken and fish",
+      "sizes": {"regular": 1045},
+      "meal_sizes": {"small": 1465, "medium": 1565, "large": 1665},
+      "modifiers": []
+    },
+    {
+      "id": "filet-o-fish",
+      "name": "Filet-O-Fish",
+      "category": "chicken and fish",
+      "sizes": {"regular": 795},
+      "meal_sizes": {"small": 1260, "medium": 1360, "large": 1460},
+      "modifiers": []
+    },
+    {
+      "id": "chicken-mcnuggets-6",
+      "name": "Chicken McNuggets (6 pieces)",
+      "category": "chicken and fish",
+      "sizes": {"regular": 845},
+      "meal_sizes": {"small": 1340, "medium": 1440, "large": 1540},
+      "modifiers": []
+    },
+    {
+      "id": "fries",
+      "name": "Fries",
+      "category": "sides",
+      "sizes": {"small": 355, "medium": 440, "large": 550},
+      "modifiers": []
+    },
+    {
+      "id": "apple-slices",
+      "name": "Apple Slices",
+      "category": "sides",
+      "sizes": {"regular": 395},
+      "modifiers": []
+    },
+    {
+      "id": "coke",
+      "name": "Coke",
+      "category": "drinks",
+      "sizes": {"small": 395, "medium": 455, "large": 530},
+      "modifiers": []
+    },
+    {
+      "id": "sprite",
+      "name": "Sprite",
+      "category": "drinks",
+      "sizes": {"small": 395, "medium": 455, "large": 530},
+      "modifiers": []
+    },
+    {
+      "id": "chocolate-shake",
+      "name": "Chocolate Shake",
+      "category": "drinks",
+      "sizes": {"small": 555, "medium": 615, "large": 665},
+      "modifiers": []
+    },
+    {
+      "id": "oreo-mcflurry",
+      "name": "Oreo McFlurry",
+      "category": "desserts",
+      "sizes": {"regular": 555},
+      "modifiers": [
+        {"id": "cadbury-flake", "name": "Cadbury Flake", "price_cents": 80}
+      ]
+    },
+    {
+      "id": "hot-apple-pie",
+      "name": "Hot Apple Pie",
+      "category": "desserts",
+      "sizes": {"regular": 250},
+      "modifiers": []
+    }
+  ]
+}
