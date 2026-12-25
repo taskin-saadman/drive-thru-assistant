@@ -44,6 +44,9 @@ class Order:
         return tuple(self._lines.values())
 
     def get_line(self, line_id: int) -> LineItem:
+        # bool is an int subclass and True == 1, so reject it before the lookup.
+        if isinstance(line_id, bool) or not isinstance(line_id, int):
+            raise CartError("line_id must be a whole number")
         try:
             return self._lines[line_id]
         except KeyError:
@@ -59,7 +62,7 @@ class Order:
     ) -> LineItem:
         """Add a line and return it. Raises `CartError` if any option is invalid."""
         resolved_size, resolved_mods = self._validate(
-            item_id, size, quantity, meal, tuple(modifiers)
+            item_id, size, quantity, meal, _modifier_ids(modifiers)
         )
         line = LineItem(
             line_id=self._next_line_id,
@@ -94,7 +97,7 @@ class Order:
         else:
             new_size = current.size if size is None else size
         new_qty = current.quantity if quantity is None else quantity
-        new_mods = current.modifiers if modifiers is None else tuple(modifiers)
+        new_mods = current.modifiers if modifiers is None else _modifier_ids(modifiers)
 
         resolved_size, resolved_mods = self._validate(
             current.item_id, new_size, new_qty, new_meal, new_mods
@@ -161,6 +164,13 @@ def _resolve_size(item: MenuItem, size: str | None, meal: bool) -> str:
         options = ", ".join(allowed)
         raise CartError(f"{item.name} has no size {size!r}; choose one of {options}")
     return size
+
+
+def _modifier_ids(value: Iterable[str]) -> tuple[str, ...]:
+    # A plain string is iterable, so tuple("bacon") would split it into letters.
+    if isinstance(value, str):
+        raise CartError("modifiers must be a list of modifier ids")
+    return tuple(value)
 
 
 def _check_modifiers(item: MenuItem, modifiers: tuple[str, ...]) -> None:

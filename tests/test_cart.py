@@ -325,3 +325,29 @@ def test_operations_on_missing_line_rejected(order):
         order.update(99, quantity=2)
     with pytest.raises(CartError, match="no order line"):
         order.remove(99)
+
+
+def test_boolean_line_id_rejected(order):
+    """A boolean is not a line id, even though `True == 1` in Python.
+
+    Must hold:
+    - `update(True, ...)` raises a `CartError` containing "line_id must be".
+    - Line 1 is left unchanged, so the boolean cannot silently edit it.
+    """
+    line = order.add("apple-slices")
+    with pytest.raises(CartError, match="line_id must be"):
+        order.update(True, quantity=3)
+    assert order.get_line(line.line_id).quantity == 1
+
+
+def test_string_modifiers_rejected(order):
+    """Modifiers must be a list of ids; a bare string is not split into letters.
+
+    Must hold:
+    - `add(..., modifiers="bacon")` raises a `CartError` containing
+      "modifiers must be a list".
+    - The order stays empty.
+    """
+    with pytest.raises(CartError, match="modifiers must be a list"):
+        order.add("cheeseburger", modifiers="bacon")
+    assert order.lines() == ()
