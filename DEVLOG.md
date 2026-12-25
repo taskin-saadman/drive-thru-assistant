@@ -57,3 +57,24 @@
 - Known gaps: prices are approximate, the modifier list is a small
   subset, and meal drink swaps are not modelled. Real menu data arrives
   with D7/D8 in v0.2.0.
+
+## M3: retrieval (2026-12-26)
+
+- `src/drivethru/retrieval/`: a `Retriever` protocol (`search(query, k)`,
+  best match first, only items that match) and `BM25Retriever`, which
+  indexes each item once. Stdlib only, so no new dependency or model.
+- The index covers the item name (weighted x3), category, size names,
+  a "meal" flag for items with meal sizes, and modifier names. Meal
+  contents (fries, drink) are not indexed, so a meal cannot outrank the
+  item it contains.
+- Query normalisation: lower-case, filler words dropped, plurals reduced
+  ("fries" and "fry" both map to "fry"), "Mc" prefixes also indexed without
+  the prefix ("nuggets" finds McNuggets), and adjacent query words joined
+  ("cheese burger" finds Cheeseburger).
+- `CartTools` takes an optional `Retriever` (default `BM25Retriever`) and
+  uses it for `search_menu`. The substring `Menu.search` is removed.
+- "large fries" ranks the fries item first (M3 done criterion). Tests in
+  `tests/test_retrieval.py` cover phrasings, ties, `k` and blank or filler
+  queries. `uv run pytest`: 112 passed.
+- Known gaps: no synonyms ("soda" for "coke"), no phonetic matching, no
+  hybrid retrieval. These are v0.3.0 (PLAN section 6).
