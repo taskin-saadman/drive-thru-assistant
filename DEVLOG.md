@@ -77,4 +77,6 @@
   `tests/test_retrieval.py` cover phrasings, ties, `k` and blank or filler
   queries. `uv run pytest`: 112 passed.
 - Known gaps: no synonyms ("soda" for "coke"), no phonetic matching, no
-  hybrid retrieval. These are v0.3.0 (PLAN section 6).
+  hybrid retrieval. These are v0.3.0 (PLAN section 6). Whole words only:
+  "cheese" does not find "Cheeseburger" (it finds items with cheese as a
+  modifier), because matching inside words would add noise.
