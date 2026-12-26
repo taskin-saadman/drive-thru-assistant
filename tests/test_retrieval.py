@@ -26,6 +26,23 @@ def test_bm25_satisfies_retriever_protocol(retriever):
     assert isinstance(retriever, Retriever)
 
 
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [("a small coke", ["coke"]), ("a large fries", ["fries"]), ("large big mac meal", ["big-mac"])],
+)
+def test_size_words_do_not_bring_in_other_items(retriever, query, expected):
+    """Items that share only a size or "meal" with the query are left out.
+
+    The model has added such items to the order when it was shown them.
+    """
+    assert ids(retriever.search(query)) == expected
+
+
+def test_size_only_query_still_matches_items_sold_in_that_size(retriever):
+    """With no item named ("make it large"), size matches are still returned."""
+    assert "coke" in ids(retriever.search("make it large", k=15))
+
+
 def test_large_fries_returns_fries_first(retriever):
     """The Phase M3 done criterion: "large fries" ranks the fries item first.
 

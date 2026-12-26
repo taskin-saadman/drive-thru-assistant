@@ -110,3 +110,34 @@
   `tests/test_agent.py` (scripted transcripts: 3-item order with checks,
   end-of-order check, correction during read-back, unclear answers, price
   invariants, tool cap, empty-order guard, history bound).
+
+## M4 follow-up: live model tests (2026-12-27)
+
+- `tests/test_agent_ollama_live.py` runs the agent loop against the real
+  `qwen3.5:4b` (22 tests, about 3 minutes, opt-in with `-m ollama`). The
+  first run failed 3 of 16 tests and led to the fixes below.
+- Extra items: "a small coke" also retrieved every item sold in small, and
+  the model added some of them. Items that match only on a size or "meal"
+  are now dropped when another item matches on more than that. The prompt
+  also says the menu list is not a list of items to add.
+- Wrong removal: "actually no, that's everything" removed the last item.
+  The history now holds the gate answers and the agent's replies, and the
+  prompt says to remove items only when asked.
+- Missing sizes: the model picked a size when none was said. Code now
+  rejects a size the customer did not say and asks "What size ...?" for
+  meals and any item sold in several sizes. The phase stays TAKING_ITEMS
+  until it is answered.
+- "make that two" after an item was dropped at "anything else?". It now
+  reaches the item path.
+- Errors that the model already corrected are no longer spoken, and the
+  tool loop stops at `end_items`.
+- Known gaps: sizes must be said as "small", "medium" or "large". The size
+  check looks at the whole utterance, so in "a large big mac meal and a
+  coke" the model could still make the Coke large. The live tests use
+  temperature 0 and a fixed seed, so they do not cover every phrasing.
+- Fixed in review of PR #7: a failed item is corrected or spoken before the
+  read-back. An open size question is asked once more, then the item is
+  left off out loud. A different request no longer counts as the answer,
+  and a size said before a failed call is remembered.
+- `uv run pytest`: 182 passed. `uv run pytest -m ollama` on the agent
+  file: 22 passed.
