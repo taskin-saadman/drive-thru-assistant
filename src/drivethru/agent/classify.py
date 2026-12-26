@@ -15,6 +15,7 @@ class Answer(Enum):
     UNSURE = "unsure"
 
 
+#read-only sets of phrases, so we can use `in` for fast matching
 _YES_PHRASES = frozenset({
     "yes", "yeah", "yep", "yup", "sure", "ok", "okay", "alright", "correct",
     "right", "that's right", "thats right", "that is right", "that's correct",
@@ -25,10 +26,11 @@ _NO_PHRASES = frozenset({
     "that's it", "thats it", "nothing else", "nothing more", "that's everything",
     "thats everything", "all", "none",
 })
-_TRAILING_POLITENESS = re.compile(r"\s+(thanks|thank you|please)$")
+_TRAILING_POLITENESS = re.compile(r"\s+(thanks|thank you|please)$") #e.g. "no thanks please" -> "no"
 
 
 def _normalise(text: str) -> str:
+    """Lowercase, remove punctuation, and strip polite tails."""
     text = text.lower().replace("\u2019", "'")
     text = re.sub(r"[^a-z' ]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
@@ -52,9 +54,29 @@ def keyword_answer(text: str) -> Answer | None:
     return None
 
 
+_YES_LABELS = frozenset({"yes", "yeah", "yep", "yup", "sure", "ok", "okay", "correct", "right"})
+_NO_LABELS = frozenset({"no", "nope", "nah"})
+
+
 def parse_label(reply: str) -> Answer:
-    """Read the LLM's one-word label. Anything unclear counts as UNSURE."""
+    """Turn the model's reply to a classify call into YES, NO or UNSURE.
+
+    The model is asked for one word, but the reply is read leniently:
+    - Only the first word counts, lowercased and stripped of leading space,
+      so "Yes." and "no, they want changes" are read as YES and NO.
+    - The first word must be a yes or no word from the same set the keyword
+      matcher uses (for example "nope" is NO, "yeah" is YES). Any other word,
+      including "unsure", returns UNSURE.
+    - An empty or non-text reply returns UNSURE.
+
+    UNSURE makes the agent re-ask, so a bad label cannot move the phase.
+    """
     match = re.match(r"\s*([a-z]+)", reply.lower())
-    if match and match.group(1) in ("yes", "no"):
-        return Answer(match.group(1))
+    if not match:
+        return Answer.UNSURE
+    word = match.group(1)
+    if word in _YES_LABELS:
+        return Answer.YES
+    if word in _NO_LABELS:
+        return Answer.NO
     return Answer.UNSURE
