@@ -7,6 +7,8 @@ changes go through `next_phase`, so the model cannot skip the closing check
 """
 
 import json
+import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,7 +21,8 @@ from drivethru.agent.prompts import (
     ORDER_SYSTEM_PROMPT,
     menu_context,
 )
-from drivethru.cart import CartTools, Order
+from drivethru.cart import CartError, CartTools, Order
+from drivethru.menu import MenuError
 from drivethru.menu.models import MenuItem
 from drivethru.llm import LLMClient, LLMError, Message, ToolCall, ToolSpec
 from drivethru.retrieval import Retriever
@@ -33,7 +36,6 @@ END_ITEMS_SPEC = ToolSpec(
     ),
     parameters={"type": "object", "properties": {}},
 )
-CHANGE_TOOLS = ("add_item", "update_item", "remove_item")
 _CHANGE_KEYS = ("added", "updated", "removed")
 
 
@@ -81,15 +83,22 @@ class Agent:
         If the model backend fails partway through, the turn is undone (cart,
         phase and history) and the customer is asked to repeat. Without the
         rollback, a retry would apply the same items twice.
+
+        Every utterance and reply is kept in the history, including the gate
+        answers, so the model knows what the customer is responding to.
         """
         phase, cart_state, history = self.phase, self._order.snapshot(), list(self._history)
         try:
-            return self._dispatch(utterance)
+            self._history.append(Message(role="user", content=utterance))
+            result = self._dispatch(utterance)
         except LLMError:
             self.phase = phase
             self._order.restore(cart_state)
             self._history = history
             return TurnResult("Sorry, I'm having trouble right now. Could you say that again?", phase)
+        self._history.append(Message(role="assistant", content=result.reply))
+        self._trim_history()
+        return result
 
     def _dispatch(self, utterance: str) -> TurnResult:
         """Route the utterance to the handler for the current phase."""
@@ -103,18 +112,29 @@ class Agent:
 
     # Item-taking turn: the model proposes tool calls, the cart applies them.
 
-    def _take_items(self, utterance: str) -> TurnResult:
+    def _take_items(
+        self, utterance: str, prompt: str = "Sorry, what would you like to order?"
+    ) -> TurnResult:
         """Run one item-taking turn: apply the model's tool calls and pick the reply.
 
         A successful add, update or remove moves the order to CONFIRMING_END
         and asks "Anything else?". An end_items request on a non-empty order
-        goes straight to the read-back. Otherwise the reply reports errors or
-        asks what the customer wants.
+        goes straight to the read-back. Otherwise the reply reports errors, or
+        is `prompt` when the model did nothing.
+
+        If an item still needs a size, the reply ends with that question and
+        the phase stays TAKING_ITEMS, so the answer comes back here.
         """
         items = self._cart.retriever.search(utterance, k=self._top_k)
-        results, end_requested = self._run_tools(utterance, items)
-        changes = [r for r in results if any(k in r for k in _CHANGE_KEYS)]
-        errors = [r["error"] for r in results if "error" in r]
+        steps, end_requested = self._run_tools(utterance, items)
+        changes = [r for _, r in steps if any(k in r for k in _CHANGE_KEYS)]
+        failed = _unrecovered_errors(steps)
+        errors = _unique(f"{r['error']}." for r in failed if "question" not in r)
+        questions = _unique(r["question"] for r in failed if "question" in r)
+
+        if questions:
+            spoken = [_describe_change(r) for r in changes]
+            return TurnResult(" ".join([*spoken, *errors, *questions]), self.phase)
 
         if changes:
             self._move(PhaseEvent.ITEM_CHANGED)
@@ -131,21 +151,21 @@ class Agent:
             )
         if errors:
             return TurnResult(" ".join([*errors, "What would you like to order?"]), self.phase)
-        return TurnResult("Sorry, what would you like to order?", self.phase)
+        return TurnResult(prompt, self.phase)
 
     def _run_tools(
         self, utterance: str, items: tuple[MenuItem, ...]
-    ) -> tuple[list[dict[str, Any]], bool]:
+    ) -> tuple[list[tuple[ToolCall, dict[str, Any]]], bool]:
         """Call the model in a loop, running its tool calls against the cart.
 
         Each round sends the system prompt with this turn's menu items and the
         conversation so far. The loop stops when the model replies without tool
-        calls or after `max_rounds`. Returns each tool result in order and
-        whether the model asked to end the items. The model's text is dropped.
+        calls, calls end_items, or reaches `max_rounds`. Returns each tool call
+        with its result, in order, and whether the model asked to end the
+        items. The model's text is dropped.
         """
-        self._history.append(Message(role="user", content=utterance))
         system = Message(role="system", content=f"{ORDER_SYSTEM_PROMPT}\n\n{menu_context(items)}")
-        results: list[dict[str, Any]] = []
+        steps: list[tuple[ToolCall, dict[str, Any]]] = []
         end_requested = False
         for _ in range(self._max_rounds):
             response = self._llm.chat([system, *self._history], tools=self._specs)
@@ -157,11 +177,48 @@ class Agent:
                     end_requested = True
                     result: dict[str, Any] = {"ok": True}
                 else:
-                    result = self._cart.call(call.name, call.arguments)
-                results.append(result)
+                    result = self._size_question(call, utterance) or self._cart.call(
+                        call.name, call.arguments
+                    )
+                steps.append((call, result))
                 self._history.append(_tool_message(call, result))
-        self._trim_history()
-        return results, end_requested
+            if end_requested:
+                break
+        return steps, end_requested
+
+    def _size_question(self, call: ToolCall, utterance: str) -> dict[str, Any] | None:
+        """Return an error with a question if the call needs a size nobody has said.
+
+        The size sets the price, so the model may not pick one. This covers
+        adding an item sold in several sizes, turning a line into a meal, and
+        changing a size. Returns None when the call can go to the cart, which
+        also reports any invalid argument.
+        """
+        args = call.arguments
+        size, meal = args.get("size"), args.get("meal")
+        try:
+            if call.name == "add_item":
+                item = self._order.menu.get(str(args.get("item_id")))
+            elif call.name == "update_item":
+                line = self._order.get_line(args.get("line_id"))
+                item = self._order.menu.get(line.item_id)
+                meal = line.meal if meal is None else meal
+                if meal == line.meal and size in (None, line.size):
+                    return None  # the size is not changing
+            else:
+                return None
+        except (CartError, MenuError):
+            return None
+        options = list(item.meal_sizes if meal else item.sizes)
+        said = size in options and size in re.findall(r"[a-z]+", utterance.lower())
+        if len(options) < 2 or said or (size is not None and size not in options):
+            return None
+        name = f"{item.name} meal" if meal else item.name
+        choices = f"{', '.join(options[:-1])} or {options[-1]}"
+        return {
+            "error": f"The customer has not said a size for {name}. Do not choose one",
+            "question": f"What size {name} would you like: {choices}?",
+        }
 
     # "Anything else?" gate.
 
@@ -170,8 +227,9 @@ class Agent:
 
         An utterance that names a menu item is an order, whatever words come
         with it ("no, I also want a coke"), so it goes to the item path. Other
-        answers use the exact keyword match first, then the model's label. An
-        unclear answer re-asks and keeps the phase.
+        answers use the exact keyword match first, then the model's label. A
+        labelled "yes" may still be a request ("make that two"), so the item
+        path sees it too. An unclear answer re-asks and keeps the phase.
         """
         exact = keyword_answer(utterance)
         if exact is None and self._mentions_menu(utterance):
@@ -186,7 +244,10 @@ class Agent:
             return self._read_back()
         if answer is Answer.YES:
             self._move(PhaseEvent.MORE_ITEMS)
-            return TurnResult("What would you like to add?", self.phase)
+            prompt = "What would you like to add?"
+            if exact is Answer.YES:
+                return TurnResult(prompt, self.phase)
+            return self._take_items(utterance, prompt)
         return TurnResult("Sorry, would you like anything else? Please say yes or no.", self.phase)
 
     # Read-back gate.
@@ -209,9 +270,10 @@ class Agent:
             return TurnResult("Thank you, your order is confirmed.", self.phase)
         if answer is Answer.NO:
             self._move(PhaseEvent.CORRECT)
+            prompt = "What would you like to change?"
             if exact is Answer.NO:
-                return TurnResult("What would you like to change?", self.phase)
-            return self._take_items(utterance)
+                return TurnResult(prompt, self.phase)
+            return self._take_items(utterance, prompt)
         return TurnResult(f"Sorry, I didn't catch that. {self._read_back_text()}", self.phase)
 
     # Helpers.
@@ -261,6 +323,31 @@ def _tool_message(call: ToolCall, result: dict[str, Any]) -> Message:
         tool_name=call.name,
         tool_call_id=call.id,
     )
+
+
+def _unique(texts: Iterable[str]) -> list[str]:
+    """Drop repeats and keep the order."""
+    return list(dict.fromkeys(texts))
+
+
+def _unrecovered_errors(
+    steps: list[tuple[ToolCall, dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    """Failed results worth telling the customer about.
+
+    An error is dropped when a later call to the same tool for the same item
+    or line succeeded, because the model has already corrected itself.
+    """
+
+    def target(call: ToolCall) -> tuple[str, Any, Any]:
+        return call.name, call.arguments.get("item_id"), call.arguments.get("line_id")
+
+    return [
+        result
+        for i, (call, result) in enumerate(steps)
+        if "error" in result
+        and not any(target(c) == target(call) and "error" not in r for c, r in steps[i + 1 :])
+    ]
 
 
 def _describe_line(line: dict[str, Any]) -> str:

@@ -142,9 +142,8 @@ def test_model_cannot_close_the_order_without_the_read_back(menu):
         menu,
         [
             tool_reply(call("end_items")),
-            says(""),
             *item_turn(call("add_item", item_id="coke", size="small")),
-            *item_turn(call("end_items")),
+            tool_reply(call("end_items")),
         ],
     )
 
@@ -442,3 +441,115 @@ def test_history_is_bounded_and_starts_at_a_user_message(menu):
         agent.handle_turn("yes")  # keyword yes at the gate: no model call
     assert len(agent._history) <= 6
     assert agent._history[0].role == "user"
+
+
+def test_change_without_an_item_name_at_anything_else_is_applied(menu):
+    """"make that two" names no item, but a "yes" label still sends it to the item path."""
+    agent, _llm, order = make_agent(
+        menu,
+        [
+            *item_turn(call("add_item", item_id="coke", size="small")),
+            says("yes"),
+            *item_turn(call("update_item", line_id=1, quantity=2)),
+        ],
+    )
+    agent.handle_turn("small coke")
+    assert agent.handle_turn("make that two").phase is C
+    assert order.get_line(1).quantity == 2
+
+
+def test_model_sees_gate_answers_and_agent_replies(menu):
+    """The history holds both sides of the conversation, including the gate turns.
+
+    Must hold: when the customer answers "What would you like to add?", the model
+    is sent that question and the "yes" before it.
+    """
+    agent, llm, _order = make_agent(menu, item_turn(call("add_item", item_id="coke", size="small")))
+    agent.handle_turn("small coke")
+    agent.handle_turn("yes")
+    agent.handle_turn("actually nothing")
+    tail = [(m.role, m.content) for m in llm.calls[-1][0][-4:]]
+    assert tail == [
+        ("assistant", "Added 1 Coke small. Anything else?"),
+        ("user", "yes"),
+        ("assistant", "What would you like to add?"),
+        ("user", "actually nothing"),
+    ]
+
+
+def test_only_errors_the_model_did_not_fix_are_spoken(menu):
+    """A corrected call hides its earlier error; an uncorrected one is still reported.
+
+    Must hold: the bad modifier id is not mentioned once the retry works, and
+    the invalid Coke quantity is.
+    """
+    agent, _llm, _order = make_agent(
+        menu,
+        [
+            tool_reply(
+                call("add_item", item_id="big-mac", modifiers=["Bacon"]),
+                call("add_item", item_id="coke", size="small", quantity=0),
+            ),
+            *item_turn(call("add_item", item_id="big-mac", modifiers=["bacon"])),
+        ],
+    )
+    reply = agent.handle_turn("a big mac with bacon and a small coke").reply
+    assert reply == (
+        "Added 1 Big Mac with bacon. "
+        "quantity must be a whole number from 1 to 99. Anything else?"
+    )
+
+
+def test_end_items_stops_the_tool_loop(menu):
+    """Nothing useful follows end_items, so no further model call is made."""
+    agent, llm, _order = make_agent(menu, [tool_reply(call("end_items"))])
+    agent.handle_turn("I'm finished")
+    assert len(llm.calls) == 1
+
+
+@pytest.mark.parametrize("guess", [{}, {"size": "medium"}])
+def test_missing_size_is_asked_for_and_never_guessed(menu, guess):
+    """With no size spoken, the agent asks, even if the model picked a size itself.
+
+    Must hold: nothing is added until the customer says a size, then it is.
+    """
+    agent, _llm, order = make_agent(
+        menu,
+        [
+            *item_turn(call("add_item", item_id="big-mac", meal=True, **guess)),
+            *item_turn(call("add_item", item_id="big-mac", meal=True, size="large")),
+        ],
+    )
+    asked = agent.handle_turn("a big mac meal")
+    assert asked == TurnResult("What size Big Mac meal would you like: small, medium or large?", T)
+    assert order.lines() == ()
+
+    assert agent.handle_turn("large").reply == "Added 1 Big Mac large meal. Anything else?"
+
+
+def test_size_question_comes_after_the_items_that_were_added(menu):
+    """One item is added and the other needs a size: confirm the first, then ask."""
+    agent, _llm, order = make_agent(
+        menu,
+        item_turn(call("add_item", item_id="fries"), call("add_item", item_id="cheeseburger")),
+    )
+    result = agent.handle_turn("a cheeseburger and fries")
+    assert result == TurnResult(
+        "Added 1 Cheeseburger. What size Fries would you like: small, medium or large?", T
+    )
+    assert len(order.lines()) == 1
+
+
+def test_turning_a_line_into_a_meal_asks_for_the_meal_size(menu):
+    """"make it a meal" keeps the line as it was until a meal size is said."""
+    agent, _llm, order = make_agent(
+        menu,
+        [
+            *item_turn(call("add_item", item_id="big-mac")),
+            says("yes"),
+            *item_turn(call("update_item", line_id=1, meal=True, size="medium")),
+        ],
+    )
+    agent.handle_turn("a big mac")
+    assert "What size Big Mac meal" in agent.handle_turn("combo it").reply
+    assert not order.get_line(1).meal
