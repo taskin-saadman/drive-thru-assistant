@@ -9,7 +9,7 @@ changes go through `next_phase`, so the model cannot skip the closing check
 import json
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from drivethru.agent.classify import Answer, keyword_answer, parse_label
@@ -37,6 +37,37 @@ END_ITEMS_SPEC = ToolSpec(
     parameters={"type": "object", "properties": {}},
 )
 _CHANGE_KEYS = ("added", "updated", "removed")
+# Words that give up on an item still waiting for a size ("forget the fries").
+_DROP = re.compile(r"\b(forget|cancel|skip|never ?mind|don'?t|leave (off|out))\b")
+
+
+@dataclass(frozen=True)
+class _Step:
+    """One tool call, the round it was made in, and its result."""
+
+    round: int
+    call: ToolCall
+    result: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class _PendingSize:
+    """A size question the customer has not answered yet."""
+
+    item_id: str
+    line_id: int | None  # set when an existing line is being changed
+    name: str
+    question: str
+    asked: int = 1
+
+    def settled_by(self, step: _Step) -> bool:
+        """True if the step added this item, or changed or removed this line."""
+        if "error" in step.result:
+            return False
+        if self.line_id is None:
+            return "added" in step.result and step.result["added"]["item_id"] == self.item_id
+        change = step.result.get("updated") or step.result.get("removed")
+        return change is not None and change["line_id"] == self.line_id
 
 
 @dataclass(frozen=True)
@@ -75,6 +106,9 @@ class Agent:
         self._history_limit = history_limit
         self._history: list[Message] = []
         self._specs: tuple[ToolSpec, ...] = (*CartTools.specs(), END_ITEMS_SPEC)
+        self._pending: list[_PendingSize] = []
+        # Sizes the customer said for an item whose call failed for another reason.
+        self._said_sizes: dict[str, frozenset[str]] = {}
         self.phase = OrderPhase.TAKING_ITEMS
 
     def handle_turn(self, utterance: str) -> TurnResult:
@@ -88,6 +122,7 @@ class Agent:
         answers, so the model knows what the customer is responding to.
         """
         phase, cart_state, history = self.phase, self._order.snapshot(), list(self._history)
+        pending, said_sizes = list(self._pending), dict(self._said_sizes)
         try:
             self._history.append(Message(role="user", content=utterance))
             result = self._dispatch(utterance)
@@ -95,6 +130,7 @@ class Agent:
             self.phase = phase
             self._order.restore(cart_state)
             self._history = history
+            self._pending, self._said_sizes = pending, said_sizes
             return TurnResult("Sorry, I'm having trouble right now. Could you say that again?", phase)
         self._history.append(Message(role="assistant", content=result.reply))
         self._trim_history()
@@ -123,51 +159,59 @@ class Agent:
         is `prompt` when the model did nothing.
 
         If an item still needs a size, the reply ends with that question and
-        the phase stays TAKING_ITEMS, so the answer comes back here.
+        the phase stays TAKING_ITEMS, so the answer comes back here. Errors are
+        always spoken before the order can move on to the read-back.
         """
         items = self._cart.retriever.search(utterance, k=self._top_k)
         steps, end_requested = self._run_tools(utterance, items)
-        changes = [r for _, r in steps if any(k in r for k in _CHANGE_KEYS)]
+        changes = [s.result for s in steps if any(k in s.result for k in _CHANGE_KEYS)]
         failed = _unrecovered_errors(steps)
         errors = _unique(f"{r['error']}." for r in failed if "question" not in r)
-        questions = _unique(r["question"] for r in failed if "question" in r)
+        left_off = self._update_pending(utterance, steps, failed)
+        questions = [p.question for p in self._pending]
+        spoken = [*(_describe_change(r) for r in changes), *errors, *left_off]
 
         if questions:
-            spoken = [_describe_change(r) for r in changes]
-            return TurnResult(" ".join([*spoken, *errors, *questions]), self.phase)
+            return TurnResult(" ".join([*spoken, *questions]), self.phase)
 
         if changes:
             self._move(PhaseEvent.ITEM_CHANGED)
-            spoken = [_describe_change(r) for r in changes] + errors
             return TurnResult(" ".join([*spoken, "Anything else?"]), self.phase)
+
+        if errors:
+            return TurnResult(" ".join([*spoken, "What would you like to order?"]), self.phase)
 
         if end_requested and self._order.lines():
             self._move(PhaseEvent.END_ITEMS)
-            return self._read_back()
+            return TurnResult(" ".join([*spoken, self._read_back_text()]), self.phase)
 
+        if left_off and self._order.lines():
+            self._move(PhaseEvent.ITEM_CHANGED)
+            return TurnResult(" ".join([*spoken, "Anything else?"]), self.phase)
+        if left_off:
+            return TurnResult(" ".join([*spoken, "What would you like to order?"]), self.phase)
         if end_requested:
             return TurnResult(
                 "You haven't ordered anything yet. What would you like?", self.phase
             )
-        if errors:
-            return TurnResult(" ".join([*errors, "What would you like to order?"]), self.phase)
         return TurnResult(prompt, self.phase)
 
     def _run_tools(
         self, utterance: str, items: tuple[MenuItem, ...]
-    ) -> tuple[list[tuple[ToolCall, dict[str, Any]]], bool]:
+    ) -> tuple[list[_Step], bool]:
         """Call the model in a loop, running its tool calls against the cart.
 
         Each round sends the system prompt with this turn's menu items and the
         conversation so far. The loop stops when the model replies without tool
-        calls, calls end_items, or reaches `max_rounds`. Returns each tool call
+        calls, calls end_items with nothing left to correct, or reaches
+        `max_rounds`. Returns each tool call
         with its result, in order, and whether the model asked to end the
         items. The model's text is dropped.
         """
         system = Message(role="system", content=f"{ORDER_SYSTEM_PROMPT}\n\n{menu_context(items)}")
-        steps: list[tuple[ToolCall, dict[str, Any]]] = []
+        steps: list[_Step] = []
         end_requested = False
-        for _ in range(self._max_rounds):
+        for round_number in range(self._max_rounds):
             response = self._llm.chat([system, *self._history], tools=self._specs)
             if not response.tool_calls:
                 break
@@ -180,9 +224,12 @@ class Agent:
                     result = self._size_question(call, utterance) or self._cart.call(
                         call.name, call.arguments
                     )
-                steps.append((call, result))
+                    self._remember_size(call, result, utterance)
+                steps.append(_Step(round_number, call, result))
                 self._history.append(_tool_message(call, result))
-            if end_requested:
+            # After an error the model gets another round to correct its call.
+            failed = any("error" in s.result for s in steps if s.round == round_number)
+            if end_requested and not failed:
                 break
         return steps, end_requested
 
@@ -210,7 +257,9 @@ class Agent:
         except (CartError, MenuError):
             return None
         options = list(item.meal_sizes if meal else item.sizes)
-        said = size in options and size in re.findall(r"[a-z]+", utterance.lower())
+        said = size in options and (
+            size in _spoken_words(utterance) or size in self._said_sizes.get(item.id, ())
+        )
         if len(options) < 2 or said or (size is not None and size not in options):
             return None
         name = f"{item.name} meal" if meal else item.name
@@ -218,7 +267,60 @@ class Agent:
         return {
             "error": f"The customer has not said a size for {name}. Do not choose one",
             "question": f"What size {name} would you like: {choices}?",
+            "item_id": item.id,
+            "line_id": args.get("line_id") if call.name == "update_item" else None,
+            "name": name,
         }
+
+    def _remember_size(self, call: ToolCall, result: dict[str, Any], utterance: str) -> None:
+        """Keep a size said for an item whose call failed, so it is not asked for again.
+
+        For example "a large big mac meal with pickles" fails on the pickles, and
+        the item is added on a later turn. A successful call clears it.
+        """
+        item_id, size = call.arguments.get("item_id"), call.arguments.get("size")
+        if not isinstance(item_id, str) or "question" in result:
+            return
+        if "error" not in result:
+            self._said_sizes.pop(item_id, None)
+        elif isinstance(size, str) and size in _spoken_words(utterance):
+            self._said_sizes[item_id] = self._said_sizes.get(item_id, frozenset()) | {size}
+
+    def _update_pending(
+        self, utterance: str, steps: list[_Step], failed: list[dict[str, Any]]
+    ) -> list[str]:
+        """Update the open size questions and return a sentence for each one given up.
+
+        A question closes when its item is added or its line changes. Otherwise
+        it is asked once more, then the item is left off out loud. It is left
+        off at once if the customer says so ("forget the fries").
+        """
+        new = [
+            _PendingSize(r["item_id"], r["line_id"], r["name"], r["question"])
+            for r in failed
+            if "question" in r
+        ]
+        new = list(dict.fromkeys(new))
+        new_questions = {p.question for p in new}
+        carried = [
+            p
+            for p in self._pending
+            if p.question not in new_questions and not any(p.settled_by(s) for s in steps)
+        ]
+        dropped: set[str] = set()
+        if _DROP.search(utterance.lower()) or keyword_answer(utterance) is Answer.NO:
+            open_ids = {p.item_id for p in carried}
+            named = {i.id for i in self._cart.retriever.search(utterance, k=self._top_k)}
+            dropped = (open_ids & named) or open_ids
+        given_up = [p for p in carried if p.item_id in dropped or p.asked >= 2]
+        again = [replace(p, asked=p.asked + 1) for p in carried if p not in given_up]
+        self._pending = [*again, *new]
+        return [
+            f"I've left off the {p.name}."
+            if p.line_id is None
+            else "I've left that item as it was."
+            for p in given_up
+        ]
 
     # "Anything else?" gate.
 
@@ -330,23 +432,42 @@ def _unique(texts: Iterable[str]) -> list[str]:
     return list(dict.fromkeys(texts))
 
 
-def _unrecovered_errors(
-    steps: list[tuple[ToolCall, dict[str, Any]]],
-) -> list[dict[str, Any]]:
-    """Failed results worth telling the customer about.
+def _spoken_words(utterance: str) -> list[str]:
+    return re.findall(r"[a-z]+", utterance.lower())
 
-    An error is dropped when a later call to the same tool for the same item
-    or line succeeded, because the model has already corrected itself.
+
+def _requested(call: ToolCall) -> set[str]:
+    """Names of the options a call really asks for, leaving out defaults."""
+    defaults: tuple[Any, ...] = (None,)
+    if call.name == "add_item":
+        defaults = (None, False, [], 1, "regular")
+    return {key for key, value in call.arguments.items() if value not in defaults}
+
+
+def _corrects(later: _Step, failed: _Step) -> bool:
+    """True if `later` is the model's successful retry of `failed`.
+
+    It must come from a later round, because calls in one round are separate
+    requests. It must also cover everything the failed call asked for, so
+    falling back from a meal to the plain item does not count.
     """
+    old, new = failed.call, later.call
+    return (
+        "error" not in later.result
+        and later.round > failed.round
+        and new.name == old.name
+        and all(new.arguments.get(k) == old.arguments.get(k) for k in ("item_id", "line_id"))
+        and bool(new.arguments.get("meal")) == bool(old.arguments.get("meal"))
+        and _requested(old) <= _requested(new)
+    )
 
-    def target(call: ToolCall) -> tuple[str, Any, Any]:
-        return call.name, call.arguments.get("item_id"), call.arguments.get("line_id")
 
+def _unrecovered_errors(steps: list[_Step]) -> list[dict[str, Any]]:
+    """Failed results the customer should hear about, without those the model corrected."""
     return [
-        result
-        for i, (call, result) in enumerate(steps)
-        if "error" in result
-        and not any(target(c) == target(call) and "error" not in r for c, r in steps[i + 1 :])
+        step.result
+        for step in steps
+        if "error" in step.result and not any(_corrects(later, step) for later in steps)
     ]
 
 

@@ -95,6 +95,14 @@ def test_missing_size_is_asked_for_then_used(chat, utterance, answer, expected):
     assert chat.cart() == [expected]
 
 
+def test_two_missing_sizes_are_both_settled(chat):
+    """Sizes answered one at a time: neither item is lost."""
+    chat.say("a coke and fries")
+    chat.say("large coke")
+    chat.say("small fries")
+    assert chat.cart() == [("coke", "large", 1, False, ()), ("fries", "small", 1, False, ())]
+
+
 def test_make_it_a_meal_asks_for_the_size(chat):
     """Upgrading a burger asks for the meal size, then changes the same line."""
     chat.say("a big mac")

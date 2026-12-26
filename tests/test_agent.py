@@ -553,3 +553,120 @@ def test_turning_a_line_into_a_meal_asks_for_the_meal_size(menu):
     agent.handle_turn("a big mac")
     assert "What size Big Mac meal" in agent.handle_turn("combo it").reply
     assert not order.get_line(1).meal
+
+
+def test_failed_item_is_not_lost_when_the_model_also_ends_the_order(menu):
+    """An error in the same round as end_items is corrected or spoken, never skipped.
+
+    Must hold: with a retry the item is added; without one the error is spoken
+    and the order is not read back.
+    """
+    bad = call("add_item", item_id="big-mac", modifiers=["Bacon"])
+    good = call("add_item", item_id="big-mac", modifiers=["bacon"])
+    for retry, phase, text in ([good], C, "Added 1 Big Mac with bacon."), ([], T, "no modifier"):
+        agent, _llm, _order = make_agent(
+            menu,
+            [
+                *item_turn(call("add_item", item_id="coke", size="small")),
+                tool_reply(bad, call("end_items")),
+                *(tool_reply(c) for c in retry),
+            ],
+        )
+        agent.handle_turn("a small coke")
+        result = agent.handle_turn("a big mac with bacon and that's everything")
+        assert result.phase is phase
+        assert text in result.reply
+
+
+@pytest.mark.parametrize(
+    ("utterance", "script", "added"),
+    [
+        (
+            "a big mac meal",
+            [
+                tool_reply(call("add_item", item_id="big-mac", meal=True)),
+                tool_reply(call("add_item", item_id="big-mac")),
+            ],
+            "Added 1 Big Mac.",
+        ),
+        (
+            "a coke and a large coke",
+            [
+                tool_reply(
+                    call("add_item", item_id="coke"),
+                    call("add_item", item_id="coke", size="large"),
+                )
+            ],
+            "Added 1 Coke large.",
+        ),
+    ],
+)
+def test_a_different_request_does_not_answer_the_size_question(menu, utterance, script, added):
+    """Adding the plain burger or a second Coke leaves the size question open."""
+    agent, _llm, _order = make_agent(menu, script)
+    result = agent.handle_turn(utterance)
+    assert result.reply.startswith(f"{added} What size")
+    assert result.phase is T
+
+
+def two_open_sizes(menu, *later: ChatResponse):
+    """An agent that has just asked for a Coke size and a Fries size."""
+    agent, llm, order = make_agent(
+        menu,
+        [*item_turn(call("add_item", item_id="coke"), call("add_item", item_id="fries")), *later],
+    )
+    assert agent.handle_turn("a coke and fries").reply.count("What size") == 2
+    return agent, llm, order
+
+
+def test_unanswered_size_is_asked_again_then_left_off_out_loud(menu):
+    """Answering for the Coke only does not lose the fries silently.
+
+    Must hold: the fries are asked about once more, then the agent says it left them off.
+    """
+    agent, _llm, order = two_open_sizes(
+        menu, *item_turn(call("add_item", item_id="coke", size="large")), says("")
+    )
+    again = agent.handle_turn("large coke")
+    assert again == TurnResult(
+        "Added 1 Coke large. What size Fries would you like: small, medium or large?", T
+    )
+    assert agent.handle_turn("hmm") == TurnResult("I've left off the Fries. Anything else?", C)
+    assert len(order.lines()) == 1
+
+
+def test_customer_can_drop_an_item_waiting_for_a_size(menu):
+    """"forget the fries" closes that question only."""
+    agent, _llm, _order = two_open_sizes(menu, says(""))
+    result = agent.handle_turn("forget the fries")
+    assert result.reply == (
+        "I've left off the Fries. What size Coke would you like: small, medium or large?"
+    )
+
+
+def test_open_size_questions_survive_a_backend_failure(menu):
+    """A failed turn is rolled back, including which sizes are still open."""
+    agent, _llm, _order = two_open_sizes(
+        menu,
+        tool_reply(call("add_item", item_id="coke", size="large")),
+        LLMError("backend down"),
+        *item_turn(call("add_item", item_id="coke", size="large")),
+    )
+    agent.handle_turn("large coke")
+    assert "What size Fries" in agent.handle_turn("large coke").reply
+
+
+def test_size_said_before_a_failed_call_is_not_asked_for_again(menu):
+    """The size from "a large big mac meal with pickles" still counts on the next turn."""
+    agent, _llm, _order = make_agent(
+        menu,
+        [
+            *item_turn(
+                call("add_item", item_id="big-mac", meal=True, size="large", modifiers=["pickles"])
+            ),
+            *item_turn(call("add_item", item_id="big-mac", meal=True, size="large")),
+        ],
+    )
+    assert "no modifier" in agent.handle_turn("a large big mac meal with pickles").reply
+    reply = agent.handle_turn("okay, just without the pickles then").reply
+    assert reply == "Added 1 Big Mac large meal. Anything else?"

@@ -114,7 +114,7 @@
 ## M4 follow-up: live model tests (2026-12-27)
 
 - `tests/test_agent_ollama_live.py` runs the agent loop against the real
-  `qwen3.5:4b` (21 tests, about 3 minutes, opt-in with `-m ollama`). The
+  `qwen3.5:4b` (22 tests, about 3 minutes, opt-in with `-m ollama`). The
   first run failed 3 of 16 tests and led to the fixes below.
 - Extra items: "a small coke" also retrieved every item sold in small, and
   the model added some of them. Items that match only on a size or "meal"
@@ -135,5 +135,9 @@
   check looks at the whole utterance, so in "a large big mac meal and a
   coke" the model could still make the Coke large. The live tests use
   temperature 0 and a fixed seed, so they do not cover every phrasing.
-- `uv run pytest`: 175 passed. `uv run pytest -m ollama` on the agent
-  file: 21 passed.
+- Fixed in review of PR #7: a failed item is corrected or spoken before the
+  read-back. An open size question is asked once more, then the item is
+  left off out loud. A different request no longer counts as the answer,
+  and a size said before a failed call is remembered.
+- `uv run pytest`: 182 passed. `uv run pytest -m ollama` on the agent
+  file: 22 passed.
