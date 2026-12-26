@@ -80,3 +80,33 @@
   hybrid retrieval. These are v0.3.0 (PLAN section 6). Whole words only:
   "cheese" does not find "Cheeseburger" (it finds items with cheese as a
   modifier), because matching inside words would add noise.
+
+## M4: agent loop (2026-12-27)
+
+- `src/drivethru/agent/`: `Agent.handle_turn(utterance)` returns a
+  `TurnResult` (the reply to speak and the order phase). Each turn
+  retrieves the top-k menu items, runs the model's tool calls against the
+  cart (`CartTools`), and stops after `max_rounds` (default 4) so a model
+  that keeps calling tools cannot hang the turn.
+- Phases (`phases.py`): TAKING_ITEMS, CONFIRMING_END ("anything else?"),
+  READ_BACK, DONE. A pure transition table decides every move, so the
+  model cannot reach DONE without the read-back. The model can only
+  suggest `end_items`, which moves straight to READ_BACK (customers who
+  say they are finished do not get a second "anything else?").
+- Replies are written in code from cart results, never from the model's
+  text, so no price comes from the LLM (PLAN rule 7). Read-back uses the
+  cart's own `get_order` output.
+- Gate answers (`classify.py`): exact phrases ("yes", "that's all", ...)
+  are read in code. Anything else gets a one-word yes/no/unsure label
+  from the model, and "unsure" re-asks. Code still makes the transition.
+- Corrections at the read-back ("no, make the fries medium") reopen the
+  order and apply the change in the same turn, then go through the
+  "anything else?" check again.
+- Known gaps: replies are fixed templates, so wording is plain. Ollama
+  tool calls are untested against the live model; M4 tests use a scripted
+  `ScriptedLLM`. History is trimmed to 40 messages with no summary.
+  Retrieval is BM25 only (M3).
+- Tests: `tests/test_agent_phases.py` (transition table) and
+  `tests/test_agent.py` (scripted transcripts: 3-item order with checks,
+  end-of-order check, correction during read-back, unclear answers, price
+  invariants, tool cap, empty-order guard, history bound).

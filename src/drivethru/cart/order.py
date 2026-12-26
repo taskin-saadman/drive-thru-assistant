@@ -46,6 +46,16 @@ class Order:
     def lines(self) -> tuple[LineItem, ...]:
         return tuple(self._lines.values())
 
+    def snapshot(self) -> tuple[dict[int, LineItem], int]:
+        """Capture the lines and the next line id, so a failed turn can be undone."""
+        return dict(self._lines), self._next_line_id
+
+    def restore(self, state: tuple[dict[int, LineItem], int]) -> None:
+        """Put back a state captured by `snapshot`."""
+        lines, next_line_id = state
+        self._lines = dict(lines)
+        self._next_line_id = next_line_id
+
     def get_line(self, line_id: int) -> LineItem:
         # bool is an int subclass and True == 1, so reject it before the lookup.
         if isinstance(line_id, bool) or not isinstance(line_id, int):
