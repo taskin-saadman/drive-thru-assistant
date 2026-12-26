@@ -114,7 +114,7 @@ def test_three_item_order_with_end_of_order_check(menu):
 
     done = agent.handle_turn("yes")
     assert done.phase is D
-    assert agent.handle_turn("hello?").reply == "Your order is already placed. Thank you!"
+    assert agent.handle_turn("hello?").reply == "Your order has been already placed. Thank you so much!"
     # Three item turns make two model calls each (tool round, then closing text).
     # The keyword yes/no answers make none.
     assert len(llm.calls) == 6
