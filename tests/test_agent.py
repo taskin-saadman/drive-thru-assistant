@@ -12,7 +12,7 @@ import pytest
 from drivethru.agent import Agent, OrderPhase
 from drivethru.agent.agent import TurnResult
 from drivethru.cart import Order
-from drivethru.llm import ChatResponse, Message, ToolCall, ToolSpec
+from drivethru.llm import ChatResponse, LLMError, Message, ToolCall, ToolSpec
 from drivethru.menu import Menu, format_cents, load_menu
 from drivethru.menu.models import MenuItem
 
@@ -25,9 +25,16 @@ D = OrderPhase.DONE
 
 
 class ScriptedLLM:
-    """Returns scripted replies in order, then `default` for any later call."""
+    """Returns scripted replies in order, then `default` for any later call.
 
-    def __init__(self, script: Sequence[ChatResponse] = (), default: ChatResponse | None = None):
+    An exception in the script is raised instead of returned, to simulate a backend failure.
+    """
+
+    def __init__(
+        self,
+        script: Sequence[ChatResponse | Exception] = (),
+        default: ChatResponse | None = None,
+    ):
         self.script = list(script)
         self.default = default if default is not None else says("")
         self.calls: list[tuple[list[Message], tuple[ToolSpec, ...]]] = []
@@ -35,7 +42,10 @@ class ScriptedLLM:
     def chat(self, messages, tools=()) -> ChatResponse:
         self.calls.append((list(messages), tuple(tools)))
         if self.script:
-            return self.script.pop(0)
+            reply = self.script.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
         return self.default
 
 
@@ -164,8 +174,8 @@ def test_correction_during_read_back_reopens_and_updates_total(menu):
     the cart updates, and a second read-back shows the new total.
 
     Must hold:
-    - "no, change the fries to medium" is a correction (the model labels it
-      "no"), so the phase goes back to TAKING_ITEMS and update_item runs.
+    - "no, change the fries to medium" names a menu item, so it is a change:
+      the phase goes back to TAKING_ITEMS and update_item runs.
     - The change is followed by "anything else?", then a fresh read-back.
     - The new total equals the cart total after the change.
     """
@@ -174,7 +184,6 @@ def test_correction_during_read_back_reopens_and_updates_total(menu):
         [
             *item_turn(call("add_item", item_id="fries", size="large")),
             *item_turn(call("add_item", item_id="coke", size="small")),
-            says("no"),  # the label for "no, change the fries to medium" at read-back
             *item_turn(call("update_item", line_id=1, size="medium")),
         ],
     )
@@ -231,9 +240,8 @@ def test_unclear_answer_at_the_gate_reasks_and_keeps_phase(menu):
     assert reply.reply.startswith("Sorry, would you like anything else?")
 
 
-def test_model_label_yes_with_content_is_taken_as_an_order(menu):
-    """At "anything else?", an utterance with an item is an order even when the
-    model, not the keywords, reads it as "yes".
+def test_item_named_at_anything_else_is_an_order_not_a_yes(menu):
+    """At "anything else?", an utterance that names an item is an order.
 
     Must hold: the item is added in the same turn and the phase is CONFIRMING_END again.
     """
@@ -241,7 +249,6 @@ def test_model_label_yes_with_content_is_taken_as_an_order(menu):
         menu,
         [
             *item_turn(call("add_item", item_id="coke", size="small")),
-            says("yes"),
             *item_turn(call("add_item", item_id="sprite", size="small")),
         ],
     )
@@ -250,6 +257,89 @@ def test_model_label_yes_with_content_is_taken_as_an_order(menu):
     assert result.reply == f"Added 1 {menu.get('sprite').name} small. Anything else?"
     assert result.phase is C
     assert len(order.lines()) == 2
+
+
+def test_no_with_an_extra_item_at_anything_else_keeps_the_item(menu):
+    """"no, I also want a small sprite" is an order, so the sprite is not dropped.
+
+    Must hold: the phase is CONFIRMING_END with both lines in the cart, and no read-back.
+    """
+    agent, _llm, order = make_agent(
+        menu,
+        [
+            *item_turn(call("add_item", item_id="coke", size="small")),
+            *item_turn(call("add_item", item_id="sprite", size="small")),
+        ],
+    )
+    agent.handle_turn("small coke")
+    result = agent.handle_turn("no, I also want a small sprite")
+    assert result.phase is C
+    assert len(order.lines()) == 2
+
+
+def test_yes_with_an_extra_item_at_read_back_does_not_close_the_order(menu):
+    """"yes, and add a small sprite" at the read-back is a change, not a confirmation.
+
+    Must hold: the order is not DONE, the sprite is added, and the order is
+    back at "anything else?".
+    """
+    agent, _llm, order = make_agent(
+        menu,
+        [
+            *item_turn(call("add_item", item_id="coke", size="small")),
+            *item_turn(call("add_item", item_id="sprite", size="small")),
+        ],
+    )
+    agent.handle_turn("small coke")
+    agent.handle_turn("that's all")
+    assert agent.phase is R
+
+    result = agent.handle_turn("yes, and add a small sprite")
+    assert result.phase is C
+    assert agent.phase is not D
+    assert len(order.lines()) == 2
+
+
+def test_yeah_sure_at_anything_else_asks_what_to_add(menu):
+    """An acknowledgement that names no item gets a prompt, not an empty item turn.
+
+    Must hold: the model labels "yeah sure" as yes, the phase moves to TAKING_ITEMS,
+    and the reply asks what to add.
+    """
+    agent, _llm, _order = make_agent(
+        menu,
+        [*item_turn(call("add_item", item_id="coke", size="small")), says("yes")],
+    )
+    agent.handle_turn("small coke")
+    assert agent.handle_turn("yeah sure") == TurnResult("What would you like to add?", T)
+
+
+def test_llm_failure_mid_turn_is_rolled_back(menu):
+    """A backend error after a cart change undoes the turn, so a retry does not double the item.
+
+    Must hold:
+    - The reply asks the customer to repeat.
+    - The cart and the phase are the same as before the failed turn.
+    - Retrying the same utterance adds the item once.
+    """
+    agent, _llm, order = make_agent(
+        menu,
+        [
+            tool_reply(call("add_item", item_id="coke", size="small")),
+            LLMError("backend down"),
+            tool_reply(call("add_item", item_id="coke", size="small")),
+            says(""),
+        ],
+    )
+    reply = agent.handle_turn("small coke")
+    assert reply.phase is T
+    assert "trouble" in reply.reply
+    assert order.lines() == ()
+    assert agent._history == []
+
+    retry = agent.handle_turn("small coke")
+    assert retry.phase is C
+    assert len(order.lines()) == 1
 
 
 def test_only_retrieved_items_reach_the_model_and_without_prices(menu):

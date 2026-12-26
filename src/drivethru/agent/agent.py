@@ -21,7 +21,7 @@ from drivethru.agent.prompts import (
 )
 from drivethru.cart import CartTools, Order
 from drivethru.menu.models import MenuItem
-from drivethru.llm import LLMClient, Message, ToolCall, ToolSpec
+from drivethru.llm import LLMClient, LLMError, Message, ToolCall, ToolSpec
 from drivethru.retrieval import Retriever
 
 END_ITEMS = "end_items"
@@ -78,9 +78,21 @@ class Agent:
     def handle_turn(self, utterance: str) -> TurnResult:
         """Handle one customer utterance and return the reply and the new phase.
 
-        Dispatches on the current phase: item-taking, the "anything else?"
-        gate, the read-back gate, or a fixed reply once the order is DONE.
+        If the model backend fails partway through, the turn is undone (cart,
+        phase and history) and the customer is asked to repeat. Without the
+        rollback, a retry would apply the same items twice.
         """
+        phase, cart_state, history = self.phase, self._order.snapshot(), list(self._history)
+        try:
+            return self._dispatch(utterance)
+        except LLMError:
+            self.phase = phase
+            self._order.restore(cart_state)
+            self._history = history
+            return TurnResult("Sorry, I'm having trouble right now. Could you say that again?", phase)
+
+    def _dispatch(self, utterance: str) -> TurnResult:
+        """Route the utterance to the handler for the current phase."""
         if self.phase is OrderPhase.DONE:
             return TurnResult("Your order has been already placed. Thank you so much!", self.phase)
         if self.phase is OrderPhase.CONFIRMING_END:
@@ -156,11 +168,15 @@ class Agent:
     def _answer_more_items(self, utterance: str) -> TurnResult:
         """Answer "anything else?": "no" reads the order back, "yes" asks for items.
 
-        Exact keyword answers are used first. Otherwise the model labels the
-        answer. A "yes" that carries an item is handled as an item order in the
-        same turn. An unclear answer re-asks and keeps the phase.
+        An utterance that names a menu item is an order, whatever words come
+        with it ("no, I also want a coke"), so it goes to the item path. Other
+        answers use the exact keyword match first, then the model's label. An
+        unclear answer re-asks and keeps the phase.
         """
         exact = keyword_answer(utterance)
+        if exact is None and self._mentions_menu(utterance):
+            self._move(PhaseEvent.MORE_ITEMS)
+            return self._take_items(utterance)
         answer = exact if exact is not None else self._classify(MORE_ITEMS_QUESTION, utterance)
         if answer is Answer.NO:
             if not self._order.lines():
@@ -170,10 +186,7 @@ class Agent:
             return self._read_back()
         if answer is Answer.YES:
             self._move(PhaseEvent.MORE_ITEMS)
-            if exact is Answer.YES:
-                return TurnResult("What would you like to add?", self.phase)
-            # The LLM read the utterance as "more items", so it is an order itself.
-            return self._take_items(utterance)
+            return TurnResult("What would you like to add?", self.phase)
         return TurnResult("Sorry, would you like anything else? Please say yes or no.", self.phase)
 
     # Read-back gate.
@@ -181,11 +194,15 @@ class Agent:
     def _answer_read_back(self, utterance: str) -> TurnResult:
         """Answer the read-back: "yes" closes the order, anything else reopens it.
 
-        A plain "no" asks what to change. A "no" that carries a change (such as
-        "no, make the fries medium") is applied as items in the same turn. An
-        unclear answer repeats the read-back and keeps the phase.
+        An utterance that names a menu item is a change, not a confirmation
+        ("yes, and add a coke" or "no, make the fries medium"), so it goes to
+        the item path and the order is checked again. A plain "no" asks what to
+        change. An unclear answer repeats the read-back and keeps the phase.
         """
         exact = keyword_answer(utterance)
+        if exact is None and self._mentions_menu(utterance):
+            self._move(PhaseEvent.CORRECT)
+            return self._take_items(utterance)
         answer = exact if exact is not None else self._classify(CONFIRM_QUESTION, utterance)
         if answer is Answer.YES:
             self._move(PhaseEvent.CONFIRM)
@@ -194,7 +211,6 @@ class Agent:
             self._move(PhaseEvent.CORRECT)
             if exact is Answer.NO:
                 return TurnResult("What would you like to change?", self.phase)
-            # Mixed utterance such as "no, make the fries medium": apply it now.
             return self._take_items(utterance)
         return TurnResult(f"Sorry, I didn't catch that. {self._read_back_text()}", self.phase)
 
@@ -203,6 +219,10 @@ class Agent:
     def _move(self, event: PhaseEvent) -> None:
         """Apply a phase event to the current phase. Raises `PhaseError` if not allowed."""
         self.phase = next_phase(self.phase, event)
+
+    def _mentions_menu(self, utterance: str) -> bool:
+        """True if the utterance names a menu item, so it is an order, not a yes or no."""
+        return bool(self._cart.retriever.search(utterance, k=1))
 
     def _read_back(self) -> TurnResult:
         """Return the read-back as a reply, in the phase the order is now in."""

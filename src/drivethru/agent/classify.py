@@ -64,8 +64,9 @@ def parse_label(reply: str) -> Answer:
     The model is asked for one word, but the reply is read leniently:
     - Only the first word counts, lowercased and stripped of leading space,
       so "Yes." and "no, they want changes" are read as YES and NO.
-    - The first word must be a yes or no word from the same set the keyword
-      matcher uses (for example "nope" is NO, "yeah" is YES). Any other word,
+    - The first word must be one of the single-word yes or no answers that the
+      keyword matcher also accepts (for example "nope" is NO, "yeah" is YES).
+      Multi-word phrases such as "that's all" are not labels. Any other word,
       including "unsure", returns UNSURE.
     - An empty or non-text reply returns UNSURE.
 
