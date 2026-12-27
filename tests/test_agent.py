@@ -670,3 +670,25 @@ def test_size_said_before_a_failed_call_is_not_asked_for_again(menu):
     assert "no modifier" in agent.handle_turn("a large big mac meal with pickles").reply
     reply = agent.handle_turn("okay, just without the pickles then").reply
     assert reply == "Added 1 Big Mac large meal. Anything else?"
+
+
+@pytest.mark.parametrize(
+    ("update", "spoken"),
+    [
+        ({"line_id": 1, "size": "medium"}, ""),
+        ({"line_id": 1, "size": "medium", "quantity": 2}, "no order line with id 1. "),
+        ({"line_id": 7, "size": "medium"}, "no order line with id 7. "),
+    ],
+)
+def test_update_of_a_line_that_is_then_added_is_not_spoken(menu, update, spoken):
+    """The model answers "Medium." by updating the line it is about to add. The
+    error is only hidden if the add made that line with everything asked for."""
+    agent, _llm, _order = make_agent(
+        menu,
+        [
+            tool_reply(call("update_item", **update)),
+            *item_turn(call("add_item", item_id="chocolate-shake", size="medium")),
+        ],
+    )
+    reply = agent.handle_turn("a medium chocolate shake").reply
+    assert reply == f"Added 1 Chocolate Shake medium. {spoken}Anything else?"

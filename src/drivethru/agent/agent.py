@@ -450,8 +450,16 @@ def _corrects(later: _Step, failed: _Step) -> bool:
     It must come from a later round, because calls in one round are separate
     requests. It must also cover everything the failed call asked for, so
     falling back from a meal to the plain item does not count.
+
+    An update of a line that did not exist yet is also corrected by the add
+    that then created that line with the same options.
     """
     old, new = failed.call, later.call
+    added = later.result.get("added")
+    if old.name == "update_item" and added is not None:
+        return later.round > failed.round and all(
+            added.get(key) == value for key, value in old.arguments.items() if value is not None
+        )
     return (
         "error" not in later.result
         and later.round > failed.round
