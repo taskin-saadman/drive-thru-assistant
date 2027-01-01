@@ -89,9 +89,12 @@ class WebSession:
         finally:
             for task in tasks:
                 task.cancel()
-            results = await asyncio.gather(*tasks, return_exceptions=True)
-        for error in results:
-            if isinstance(error, Exception) and not isinstance(error, WebSocketDisconnect):
+            # Not gather: if this session is itself cancelled here, gather raises a new
+            # CancelledError that the caller cannot recognise as its own.
+            await asyncio.wait(tasks)
+        for task in tasks:
+            error = None if task.cancelled() else task.exception()
+            if error is not None and not isinstance(error, WebSocketDisconnect):
                 _log.error("web session ended by an error", exc_info=error)
 
     # Incoming messages.
