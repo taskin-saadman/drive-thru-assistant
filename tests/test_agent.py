@@ -677,6 +677,7 @@ def test_size_said_before_a_failed_call_is_not_asked_for_again(menu):
     [
         ({"line_id": 1, "size": "medium"}, ""),
         ({"line_id": 1, "size": "medium", "quantity": 2}, "no order line with id 1. "),
+        ({"line_id": 1, "modifiers": ["bacon"]}, "no order line with id 1. "),
         ({"line_id": 7, "size": "medium"}, "no order line with id 7. "),
     ],
 )
@@ -692,3 +693,34 @@ def test_update_of_a_line_that_is_then_added_is_not_spoken(menu, update, spoken)
     )
     reply = agent.handle_turn("a medium chocolate shake").reply
     assert reply == f"Added 1 Chocolate Shake medium. {spoken}Anything else?"
+
+
+def test_update_with_modifiers_then_add_is_not_spoken(menu):
+    agent, _llm, _order = make_agent(
+        menu,
+        [
+            tool_reply(call("update_item", line_id=1, modifiers=["bacon"])),
+            *item_turn(call("add_item", item_id="big-mac", modifiers=["bacon"])),
+        ],
+    )
+    assert agent.handle_turn("a big mac with bacon").reply == (
+        "Added 1 Big Mac with bacon. Anything else?"
+    )
+
+
+@pytest.mark.parametrize("utterance", ["Yeah, 20.", "Yeah, twenty."])
+def test_yes_with_a_number_does_not_close_the_order(menu, utterance):
+    """The model labels it yes, but the customer may be changing the quantity."""
+    agent, _llm, order = make_agent(menu, [says("yes")])
+    order.add("big-mac")
+    agent.phase = R
+    result = agent.handle_turn(utterance)
+    assert result.phase is R
+    assert "Is that right?" in result.reply
+
+
+def test_backend_failure_is_logged(menu, caplog):
+    """The customer only hears an apology, so the cause has to reach the log."""
+    agent, _llm, _order = make_agent(menu, [LLMError("is `ollama serve` running?")])
+    agent.handle_turn("a big mac")
+    assert "ollama serve" in caplog.text
