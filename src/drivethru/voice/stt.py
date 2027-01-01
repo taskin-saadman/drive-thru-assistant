@@ -43,10 +43,10 @@ class WhisperSTT:
             segments, _ = self._model.transcribe(
                 audio,
                 language="en",
-                condition_on_previous_text=False,
-                initial_prompt=_QUANTITY_HINT,
+                condition_on_previous_text=False, # one 30 s window should not influence the next
+                initial_prompt=_QUANTITY_HINT,  # nudge Whisper to treat "two" not as "to" and "four" not as "for"
             )
-            return spoken_segments(segments)  # segments are decoded as they are read
+            return spoken_segments(segments)  # segments (a generator) are decoded as they are read
         except (ValueError, RuntimeError) as e:
             raise VoiceError(f"speech recognition failed: {e}") from e
 

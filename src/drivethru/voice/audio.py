@@ -37,13 +37,15 @@ def read_wav(path: str | Path) -> np.ndarray:
 
 
 def write_wav(path: str | Path, speech: Speech) -> None:
-    """Write 16-bit mono PCM."""
+    """Write 16-bit mono PCM.
+    Converts float32 in [-1, 1] to int16 in [-32767, 32767] (as is standard for WAV files), clipping if necessary."""
+    # pcm means pulse-code modulation, the standard way to store audio in WAV files. It is an array of int16 samples, one per frame.
     pcm = (np.clip(speech.samples, -1.0, 1.0) * 32767).astype("<i2")
     try:
         with wave.open(str(path), "wb") as f:
-            f.setnchannels(1)
-            f.setsampwidth(2)
-            f.setframerate(speech.sample_rate)
-            f.writeframes(pcm.tobytes())
+            f.setnchannels(1)   # mono
+            f.setsampwidth(2)   # 16-bit
+            f.setframerate(speech.sample_rate) # keep the voice's own sample rate
+            f.writeframes(pcm.tobytes())   # write the PCM data as bytes
     except OSError as e:
         raise VoiceError(f"cannot write audio to {path}: {e}") from e
