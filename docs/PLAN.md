@@ -33,6 +33,8 @@ A local web app where a customer orders from the McDonald's menu entirely by voi
 | D11 | Speech dependencies: `faster-whisper`, `piper-tts`, `numpy`, `onnxruntime`. Silero VAD runs from the ONNX file bundled with faster-whisper; the `silero-vad` package is not used because it needs torch | Decided |
 | D12 | Speech models: Whisper `small.en` (int8) and the Piper voice `en_GB-cori-medium` (CC BY 4.0, credited in `README.md`) | Decided |
 | D13 | Licensing: this project's code is MIT (`LICENSE`); `LICENSE-GPL` holds the GPLv3 text because piper-tts is GPL-3.0-or-later | Decided |
+| D14 | Web dependencies: `fastapi`, `uvicorn` and `websockets`, without the `standard` extras. The frontend is plain HTML, CSS and JavaScript with no build step | Decided |
+| D15 | Session behaviour: the agent greets first, then the mic opens. A denied mic, lost connection or backend failure (for the LLM, two failed turns in a row) returns to Idle with a short message and drops the order (no reconnect). A confirmed order stays on screen for 15 seconds, then the backend sends Idle | Decided |
 
 The v0.1.0 menu is the hand-entered fixture of 15 popular items in `data/fixtures/menu_sample.json`. Breakfast is excluded.
 

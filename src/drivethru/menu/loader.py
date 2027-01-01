@@ -7,6 +7,7 @@ from typing import Any
 from drivethru.menu.models import Menu, MenuError, Modifier, MenuItem
 
 SUPPORTED_VERSION = 1
+DEFAULT_MENU = Path("data/fixtures/menu_sample.json")  # relative to the repo root
 
 
 def load_menu(path: Path) -> Menu:

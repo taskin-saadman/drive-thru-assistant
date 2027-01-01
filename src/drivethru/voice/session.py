@@ -1,6 +1,7 @@
 """One spoken turn: transcribe, let the agent answer, speak the reply."""
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -24,6 +25,7 @@ class VoiceTurn:
     stt_seconds: float
     agent_seconds: float
     tts_seconds: float
+    failed: bool = False  # the model backend failed; the reply is an apology
 
 
 class VoiceSession:
@@ -34,15 +36,20 @@ class VoiceSession:
         self._stt = stt
         self._tts = tts
 
-    def handle_utterance(self, audio: np.ndarray) -> VoiceTurn:
+    def handle_utterance(
+        self, audio: np.ndarray, on_transcript: Callable[[str], None] | None = None
+    ) -> VoiceTurn:
         """Answer one utterance of 16 kHz mono audio.
 
         If no words were recognised, the customer is asked to repeat and the
-        agent is not called, so noise cannot change the order.
+        agent is not called, so noise cannot change the order. `on_transcript`
+        gets the transcript before the agent starts, so it can be shown early.
         """
         started = time.perf_counter()
         transcript = self._stt.transcribe(audio)
         heard = time.perf_counter()
+        if on_transcript is not None:
+            on_transcript(transcript)
         if any(c.isalnum() for c in transcript):
             result = self._agent.handle_turn(transcript)
         else:
@@ -58,4 +65,5 @@ class VoiceSession:
             stt_seconds=heard - started,
             agent_seconds=answered - heard,
             tts_seconds=spoken - answered,
+            failed=result.failed,
         )

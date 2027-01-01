@@ -10,6 +10,9 @@ from drivethru.llm.types import ChatResponse, Message, ToolCall, ToolSpec
 
 DEFAULT_BASE_URL = "http://localhost:11434"
 DEFAULT_MODEL = "qwen3.5:4b"  # D9
+# The settings the agent was tested with in M4. With Ollama's default sampling the
+# model sometimes ignores a clear order (2 of 14 tries at "Can I get a Big Mac").
+LLM_OPTIONS = {"temperature": 0, "seed": 0}
 
 
 class OllamaClient:

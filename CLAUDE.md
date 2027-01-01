@@ -18,6 +18,7 @@ uv run pytest -m ollama                          # opt-in live test against loca
 uv run python -m drivethru.llm                   # smoke: get a tool call from the D9 model
 uv run python -m drivethru.voice --download      # fetch the speech models (once, ~550 MB)
 uv run python -m drivethru.voice order.wav       # take an order from a recording
+uv run python -m drivethru.web                   # serve the app on http://127.0.0.1:8000
 uv run pytest -m voice                           # opt-in live audio tests (models + Ollama)
 uv add <pkg>            # runtime dependency (ask first, per PLAN rule 5)
 ```

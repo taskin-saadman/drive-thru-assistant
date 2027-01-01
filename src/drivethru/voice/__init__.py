@@ -1,6 +1,6 @@
 """Audio on both sides of the agent: endpointing, speech-to-text, text-to-speech."""
 
-from drivethru.voice.audio import SAMPLE_RATE, Speech, read_wav, write_wav
+from drivethru.voice.audio import SAMPLE_RATE, Speech, read_wav, wav_bytes, write_wav
 from drivethru.voice.errors import VoiceError
 from drivethru.voice.session import VoiceSession, VoiceTurn
 from drivethru.voice.stt import SpeechToText, WhisperSTT
@@ -21,5 +21,6 @@ __all__ = [
     "VoiceTurn",
     "WhisperSTT",
     "read_wav",
+    "wav_bytes",
     "write_wav",
 ]

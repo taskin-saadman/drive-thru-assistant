@@ -17,19 +17,14 @@ import numpy as np
 
 from drivethru.agent import Agent, OrderPhase
 from drivethru.cart import Order
-from drivethru.llm import OllamaClient
-from drivethru.menu import MenuError, format_cents, load_menu
+from drivethru.llm import LLM_OPTIONS, OllamaClient
+from drivethru.menu import DEFAULT_MENU, MenuError, format_cents, load_menu
 from drivethru.voice.audio import read_wav, write_wav
 from drivethru.voice.errors import VoiceError
 from drivethru.voice.session import VoiceSession
 from drivethru.voice.stt import DEFAULT_STT_MODEL, WhisperSTT, download_stt
 from drivethru.voice.tts import DEFAULT_VOICE, PiperTTS, download_tts
 from drivethru.voice.vad import FRAME_SAMPLES, Endpointer, SileroVad
-
-DEFAULT_MENU = Path("data/fixtures/menu_sample.json")
-# The settings the agent was tested with in M4. With Ollama's default sampling the
-# model sometimes ignores a clear order (2 of 14 tries at "Can I get a Big Mac").
-LLM_OPTIONS = {"temperature": 0, "seed": 0}
 
 
 def utterances(recordings: Iterable[np.ndarray], endpointer: Endpointer) -> Iterator[np.ndarray]:

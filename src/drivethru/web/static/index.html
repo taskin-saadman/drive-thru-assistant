@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Drive-thru ordering</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body data-state="idle">
+    <main class="idle-screen">
+      <h1>Ready to order?</h1>
+      <p id="message" class="message" role="alert"></p>
+      <button id="start" type="button">Start order</button>
+    </main>
+
+    <div class="order-screen">
+      <main class="conversation">
+        <div class="indicator" aria-hidden="true">
+          <div class="shape listening" id="mic-disc"></div>
+          <div class="shape thinking"></div>
+          <div class="shape speaking" id="bars"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="shape done">
+            <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </div>
+        </div>
+        <p id="state-label" class="state-label"></p>
+        <div class="captions" aria-live="polite">
+          <div id="customer" hidden>
+            <p class="caption-label">You said</p>
+            <p id="transcript" class="transcript"></p>
+          </div>
+          <p id="reply" class="reply"></p>
+        </div>
+      </main>
+
+      <aside class="order-panel" aria-labelledby="order-title">
+        <h2 id="order-title">Your order</h2>
+        <p id="order-empty">Your order will appear here.</p>
+        <ul id="order-lines"></ul>
+        <div id="order-total" class="total" hidden>
+          <span class="total-label">Total</span>
+          <span id="total-amount" class="total-amount"></span>
+        </div>
+      </aside>
+    </div>
+  </body>
+</html>

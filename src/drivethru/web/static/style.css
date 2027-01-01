@@ -1,0 +1,356 @@
+/* Values and rules come from DESIGN.md. */
+
+:root {
+  --accent: #FFBC0D;
+  --accent-hover: #FFCC49;
+  --bronze: #C08B00;
+  --accent-strong: #BA8700;
+  --page: #FFFFFF;
+  --surface: #F7F7F7;
+  --ink: #000000;
+  --body: #292929;
+  --hairline: #7C7C7C;
+  --indicator: 120px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  min-width: 375px;
+  background: var(--page);
+  color: var(--body);
+  font: 400 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, Cantarell,
+    'Helvetica Neue', Arial, sans-serif;
+  letter-spacing: -0.15px;
+}
+
+/* Idle */
+
+.idle-screen {
+  display: none;
+  min-height: 100vh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 32px;
+  text-align: center;
+}
+
+[data-state="idle"] .idle-screen {
+  display: flex;
+}
+
+[data-state="idle"] .order-screen {
+  display: none;
+}
+
+h1 {
+  color: var(--ink);
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.11;
+}
+
+.message:empty {
+  display: none;
+}
+
+button {
+  height: 48px;
+  padding: 12px 32px;
+  border: 1px solid var(--bronze);
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--body);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.15px;
+  cursor: pointer;
+  transition: transform 100ms;
+}
+
+button:hover:enabled {
+  background: var(--accent-hover);
+}
+
+button:active:enabled {
+  transform: scale(0.96);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  background: var(--accent-hover);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Layout */
+
+.order-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  height: 100vh;
+  padding-top: 48px;
+}
+
+.conversation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 0 32px;
+}
+
+/* Indicator: the four shapes are stacked and cross-fade when the state changes. */
+
+.indicator {
+  position: relative;
+  width: var(--indicator);
+  height: var(--indicator);
+}
+
+.shape {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+[data-state="listening"] .shape.listening,
+[data-state="thinking"] .shape.thinking,
+[data-state="speaking"] .shape.speaking,
+[data-state="done"] .shape.done {
+  opacity: 1;
+}
+
+.shape.listening {
+  border: 4px solid var(--accent-strong);
+  background: var(--page);
+}
+
+.shape.thinking {
+  border: 4px solid var(--hairline);
+}
+
+.shape.thinking::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 4px solid transparent;
+  border-top-color: var(--accent-strong);
+  border-radius: 9999px;
+  animation: turn 1s linear infinite;
+}
+
+@keyframes turn {
+  to { transform: rotate(360deg); }
+}
+
+.shape.speaking {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--bronze);
+  background: var(--accent);
+}
+
+.shape.speaking i {
+  width: 8px;
+  height: 40px; /* mid height; app.js follows the playback level */
+  border-radius: 9999px;
+  background: var(--body);
+}
+
+.shape.done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--body);
+}
+
+.shape.done svg {
+  width: 50%;
+  fill: none;
+  stroke: var(--page);
+  stroke-width: 2.5;
+}
+
+.state-label {
+  margin-top: 12px;
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+/* Captions */
+
+.captions {
+  width: 100%;
+  max-width: 640px;
+  margin-top: 32px;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.caption-label {
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+.transcript {
+  margin: 4px 0 24px;
+}
+
+.reply {
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+/* Order panel */
+
+/* Only the lines scroll, so the title and total stay in view. */
+.order-panel {
+  display: flex;
+  flex: 1 0 280px;
+  flex-direction: column;
+  min-height: 0;
+  padding: 24px;
+  border-top: 4px solid transparent; /* holds the space for the Done bar */
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-state="done"] .order-panel {
+  border-top-color: var(--accent);
+}
+
+h2 {
+  margin-bottom: 12px;
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+#order-lines {
+  position: relative; /* line offsets are measured from here */
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+#order-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+}
+
+#order-lines li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+.line-name,
+.line-total {
+  font-weight: 700;
+}
+
+.line-details {
+  line-height: 1.43;
+}
+
+.total {
+  position: sticky; /* for screens too short for the whole panel */
+  bottom: 0;
+  background: var(--surface);
+  display: flex;
+  flex-shrink: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 2px solid var(--body);
+}
+
+.total-label {
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+.total-amount {
+  color: var(--ink);
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.11;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --indicator: 160px;
+  }
+
+  h1 {
+    font-size: 54px;
+    line-height: 1.04;
+  }
+
+  .order-screen {
+    flex-direction: row;
+    max-width: 1194px;
+    height: 100vh;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  .conversation {
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .reply {
+    font-size: 28px;
+  }
+
+  .order-panel {
+    flex: 0 0 400px;
+    height: 100vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shape.thinking::after {
+    animation: none;
+  }
+
+  button,
+  .shape {
+    transition: none;
+  }
+
+  button:active:enabled {
+    transform: none;
+  }
+}

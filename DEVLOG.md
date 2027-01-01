@@ -177,3 +177,34 @@
   read-back. This also re-asks after harmless numbers ("100% right").
   Backend failures are logged, because the customer only hears an apology.
   Undecodable recordings give a clean error.
+
+## M6: web app (2027-01-01)
+
+- `src/drivethru/web/`: `uv run python -m drivethru.web` serves the page on
+  127.0.0.1. `WebSession` owns the state (Idle, Listening, Thinking,
+  Speaking, Done) and pushes every change over one WebSocket, along with the
+  captions, the order with formatted amounts, and each reply as WAV audio.
+- The mic is closed outside Listening on both sides: the browser stops
+  sending and the server drops what still arrives. Listening starts again
+  when the browser reports the end of playback, or 5 s after it was due.
+- Frontend: plain HTML, CSS and JavaScript per `DESIGN.md`. An audio worklet
+  resamples the mic from the device's rate to 16 kHz.
+- New dependencies: D14. Greeting, failures and the reset after Done: D15.
+  `DESIGN.md` now specifies them, and says that the Listening disc itself
+  scales (a white inner disc on a white disc could not be seen).
+- Startup loads all models and sends the LLM one message, so a missing model
+  or a stopped Ollama is reported before the page is served.
+- The socket refuses pages from other websites, because browsers let any
+  site connect to localhost.
+- Checks: `tests/test_web.py` covers the state sequence, failures and
+  disconnects with fake models. `tests/test_web_live.py` (`-m voice`) places
+  a 6-turn order with a correction over the socket with the real models. A
+  scripted order also ran in headless Firefox with its fake mic.
+- Known gaps: a customer who leaves mid-order keeps the session listening
+  until the page is closed. Ollama unloads the model after a few idle
+  minutes, so the first turn after a break is slower.
+- Fixed in review of PR #9: two failed LLM turns in a row now drop the order
+  (before, the apology repeated for ever). A connection lost after Done shows
+  no failure message. The mic waits for the speaker's output delay. Only the
+  order lines scroll, so the total stays visible. Host names other than
+  127.0.0.1 and localhost are refused (DNS rebinding).

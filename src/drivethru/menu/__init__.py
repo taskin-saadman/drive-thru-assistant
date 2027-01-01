@@ -1,6 +1,6 @@
 """Menu loading and the item model."""
 
-from drivethru.menu.loader import load_menu
+from drivethru.menu.loader import DEFAULT_MENU, load_menu
 from drivethru.menu.models import (
     REGULAR,
     Menu,
@@ -11,6 +11,7 @@ from drivethru.menu.models import (
 )
 
 __all__ = [
+    "DEFAULT_MENU",
     "REGULAR",
     "Menu",
     "MenuError",

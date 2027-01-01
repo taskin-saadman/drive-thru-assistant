@@ -264,7 +264,7 @@ The backend sends the agent state over the WebSocket; the frontend renders exact
 | State | Indicator | Label | Rest of screen |
 |---|---|---|---|
 | Idle | hidden | — | Heading "Ready to order?" and the Start order button, centred |
-| Listening | white disc, 4px `#BA8700` ring; inner disc scales with mic level | "Listening" | Captions and order panel visible |
+| Listening | white disc, 4px `#BA8700` ring; the disc scales with mic level | "Listening" | Captions and order panel visible |
 | Thinking | 4px `#7C7C7C` track with a rotating `#BA8700` arc (quarter circle); mic closed | "Thinking" | Customer caption shows the transcript once available |
 | Speaking | `#FFBC0D` disc with 1px `#C08B00` border; five `#292929` bars follow playback amplitude | "Speaking" | Agent caption shows the reply |
 | Done | `#292929` disc with a white check mark | "Order complete" | Order panel shows the confirmed order |
@@ -273,7 +273,14 @@ The backend sends the agent state over the WebSocket; the frontend renders exact
 - Background `{colors.accent}`, text `{colors.body}`, border 1px `{colors.accent-1}`, pill (`{rounded.full}`)
 - Height 48px, padding 12px 32px, Button Strong type
 - Hover: background `#FFCC49`. Active: `scale(0.96)`. Focus-visible: background `#FFCC49`, 2px solid `#000000` outline, 2px offset
-- After it is clicked it disappears; the session is voice-only from then on. If the browser denies microphone access the button stays (see Known Gaps)
+- After it is clicked it is disabled while the browser asks for the mic, then disappears; the session is voice-only from then on. If something fails, the button comes back with a message (see Failure message)
+
+### Failure message
+- Shown on the Idle screen between the heading and the button, in Body, `{colors.body}`; no error colour or icon. It clears on the next click
+- Microphone denied or lost: "Microphone access is needed to order."
+- Connection lost: "Connection lost. Please start again."
+- Backend failure: "Something went wrong. Please start again."
+- The order in progress is dropped. When the connection or the mic is lost the frontend shows Idle by itself; this is the only time it does not wait for the backend. If the order was already confirmed, no message is shown
 
 ### Agent-state indicator
 - 160px circle (120px on narrow screens), centred above the captions, with the state label 12px below
@@ -293,6 +300,8 @@ The backend sends the agent state over the WebSocket; the frontend renders exact
 - Title "Your order" in Heading Small; empty state "Your order will appear here." in Body
 - **Order line**: quantity and item name in Body Strong (`2 × Cheeseburger`), size and modifiers below in Body Tight, line price right-aligned in Body Strong with tabular numerals; 1px `{colors.hairline}` divider between lines, `{spacing.sm}` (12px) vertical padding
 - **Total row**: label "Total" in Heading XSmall, amount in Heading Medium, right-aligned, separated by a 2px `{colors.body}` rule
+- Only the order lines scroll; the title and total stay in view, and the line that changed is scrolled into view
+- **After Done**: the confirmed order stays for 15 seconds, then the backend sends Idle and the Start order button returns
 - **Done**: title changes to "Order confirmed" and a 4px `{colors.accent}` bar runs along the panel's top edge
 - Every price and total shown is the value the backend sent. The frontend never adds, multiplies or rounds prices
 
@@ -373,9 +382,6 @@ Under `prefers-reduced-motion: reduce`: no scaling, rotation or bar movement. Ea
 
 ## 10. Known Gaps
 
-- **Microphone denied or unavailable**: not covered by the five plan states. Decide the message and recovery in M6.
-- **Backend disconnected or errors mid-order**: no error state defined; decide in M6.
-- **Starting a new order after Done**: the plan does not say whether the screen resets or shows a second button.
-- **Semantic colours**: no error or success colours are defined; add them if the gaps above need them.
+- **Semantic colours**: no error or success colours are defined; v0.1.0 does not need them.
 - **Dark theme**: tokens are kept in the front matter but unused in v0.1.0.
 - **Audio-reactive visuals in tests**: the Listening and Speaking motion is driven by live audio levels; tests should check the state and label, not the animation.

@@ -79,6 +79,7 @@ class TurnResult:
 
     reply: str
     phase: OrderPhase
+    failed: bool = False  # the model backend failed and the turn was undone
 
 
 class Agent:
@@ -136,7 +137,9 @@ class Agent:
             self._order.restore(cart_state)
             self._history = history
             self._pending, self._said_sizes = pending, said_sizes
-            return TurnResult("Sorry, I'm having trouble right now. Could you say that again?", phase)
+            return TurnResult(
+                "Sorry, I'm having trouble right now. Could you say that again?", phase, failed=True
+            )
         self._history.append(Message(role="assistant", content=result.reply))
         self._trim_history()
         return result
