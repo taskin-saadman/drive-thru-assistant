@@ -141,3 +141,39 @@
   and a size said before a failed call is remembered.
 - `uv run pytest`: 182 passed. `uv run pytest -m ollama` on the agent
   file: 22 passed.
+
+## M5: audio pipeline (2026-12-28)
+
+- `src/drivethru/voice/`: `Endpointer` cuts a stream into utterances using
+  Silero speech probabilities (800 ms of silence ends a turn), `WhisperSTT`
+  transcribes, `PiperTTS` speaks, and `VoiceSession` runs one turn through
+  them and the agent. STT, TTS and the detector sit behind protocols.
+- `uv run python -m drivethru.voice order.wav` takes an order from
+  recordings and writes each reply as a WAV file. `--download` fetches the
+  models once; nothing is fetched while taking an order.
+- New dependencies and models: D11, D12. `LICENSE-GPL` added for piper-tts
+  (D13). PyAV is held below 19, which broke faster-whisper 1.2.1's decoder.
+- Quantities: Whisper heard "two large fries" as "to large fries", so one
+  was added. A short quantity hint fixed this in all trials. On noise
+  Whisper repeats the hint, so segments with a no-speech score above 0.4
+  are dropped (speech scored up to 0.12, noise 0.55 or more), and the
+  detector rejected all the noise samples before that.
+- Sampling: with Ollama's default settings the model ignored 2 of 14 clear
+  orders. The script uses temperature 0 and a fixed seed, as the M4 live
+  tests do. M6 must do the same.
+- Agent fix: "no order line with id 2" was spoken when the model updated a
+  line before adding it. That error is now treated as corrected.
+- Blank transcripts ask the customer to repeat without calling the agent.
+  Prices are spoken as "24 dollars and 5 cents".
+- Done check (2027-01-01): a real recorded order of 7 turns, with a
+  correction at the read-back, reached DONE with the right cart and total.
+  The only transcript slip was "coke's" for "Cokes". Each turn took about
+  1 s to transcribe and up to 10 s in the agent (the first turn).
+- Known gaps: one real speaker in one recording; the other trials used
+  Piper as the customer. In those "No, make the fries medium" was heard as "Now make ..."
+  and "Four small Cokes" as "Four small cakes" once.
+- Fixed in review of PR #8: "yeah, 20" at the read-back closed the order
+  with the old quantity; a yes that holds a number now repeats the
+  read-back. This also re-asks after harmless numbers ("100% right").
+  Backend failures are logged, because the customer only hears an apology.
+  Undecodable recordings give a clean error.

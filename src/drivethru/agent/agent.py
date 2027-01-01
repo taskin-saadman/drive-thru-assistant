@@ -7,12 +7,13 @@ changes go through `next_phase`, so the model cannot skip the closing check
 """
 
 import json
+import logging
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import Any
 
-from drivethru.agent.classify import Answer, keyword_answer, parse_label
+from drivethru.agent.classify import Answer, has_number, keyword_answer, parse_label
 from drivethru.agent.phases import OrderPhase, PhaseEvent, next_phase
 from drivethru.agent.prompts import (
     CLASSIFY_SYSTEM_PROMPT,
@@ -26,6 +27,8 @@ from drivethru.menu import MenuError
 from drivethru.menu.models import MenuItem
 from drivethru.llm import LLMClient, LLMError, Message, ToolCall, ToolSpec
 from drivethru.retrieval import Retriever
+
+_log = logging.getLogger(__name__)
 
 END_ITEMS = "end_items"
 END_ITEMS_SPEC = ToolSpec(
@@ -126,7 +129,9 @@ class Agent:
         try:
             self._history.append(Message(role="user", content=utterance))
             result = self._dispatch(utterance)
-        except LLMError:
+        except LLMError as e:
+            # The customer only hears an apology, so the cause must be logged.
+            _log.warning("model backend failed, turn undone: %s", e)
             self.phase = phase
             self._order.restore(cart_state)
             self._history = history
@@ -360,13 +365,17 @@ class Agent:
         An utterance that names a menu item is a change, not a confirmation
         ("yes, and add a coke" or "no, make the fries medium"), so it goes to
         the item path and the order is checked again. A plain "no" asks what to
-        change. An unclear answer repeats the read-back and keeps the phase.
+        change. An unclear answer repeats the read-back and keeps the phase. So
+        does a "yes" with a number in it ("yeah, 20"): the model labels it yes,
+        but it may be a new quantity, and closing the order would lose it.
         """
         exact = keyword_answer(utterance)
         if exact is None and self._mentions_menu(utterance):
             self._move(PhaseEvent.CORRECT)
             return self._take_items(utterance)
         answer = exact if exact is not None else self._classify(CONFIRM_QUESTION, utterance)
+        if exact is None and answer is Answer.YES and has_number(utterance):
+            answer = Answer.UNSURE
         if answer is Answer.YES:
             self._move(PhaseEvent.CONFIRM)
             return TurnResult("Thank you, your order is confirmed.", self.phase)
@@ -450,8 +459,18 @@ def _corrects(later: _Step, failed: _Step) -> bool:
     It must come from a later round, because calls in one round are separate
     requests. It must also cover everything the failed call asked for, so
     falling back from a meal to the plain item does not count.
+
+    An update of a line that did not exist yet is also corrected by the add
+    that then created that line with the same options.
     """
     old, new = failed.call, later.call
+    added = later.result.get("added")
+    if old.name == "update_item" and added is not None:
+        # The line view lists modifiers as {id, name}; calls list only the ids.
+        added = added | {"modifiers": [m["id"] for m in added["modifiers"]]}
+        return later.round > failed.round and all(
+            added.get(key) == value for key, value in old.arguments.items() if value is not None
+        )
     return (
         "error" not in later.result
         and later.round > failed.round

@@ -30,6 +30,9 @@ A local web app where a customer orders from the McDonald's menu entirely by voi
 | D8 | Menu storage format: JSON (`data/fixtures/menu_sample.json`) | Decided |
 | D9 | Ollama model: `qwen3.5:4b` (Q4_K_M, supports tool calling) with thinking disabled: every request sends `think: false` | Decided |
 | D10 | Python 3.14, managed with `uv`: `pyproject.toml`, committed `uv.lock` and `.python-version`; dependencies added with `uv add`, commands run with `uv run` | Decided |
+| D11 | Speech dependencies: `faster-whisper`, `piper-tts`, `numpy`, `onnxruntime`. Silero VAD runs from the ONNX file bundled with faster-whisper; the `silero-vad` package is not used because it needs torch | Decided |
+| D12 | Speech models: Whisper `small.en` (int8) and the Piper voice `en_GB-cori-medium` (CC BY 4.0, credited in `README.md`) | Decided |
+| D13 | Licensing: this project's code is MIT (`LICENSE`); `LICENSE-GPL` holds the GPLv3 text because piper-tts is GPL-3.0-or-later | Decided |
 
 The v0.1.0 menu is the hand-entered fixture of 15 popular items in `data/fixtures/menu_sample.json`. Breakfast is excluded.
 
@@ -102,6 +105,8 @@ Each gets its own scoped section here before work starts.
 ├── docs/
 │   └── PLAN.md
 ├── README.md
+├── LICENSE         # MIT, this project's code
+├── LICENSE-GPL     # GPLv3, for piper-tts (D13)
 ├── pyproject.toml
 ├── uv.lock
 ├── .python-version
@@ -113,7 +118,7 @@ Each gets its own scoped section here before work starts.
 │   ├── retrieval/  # Retriever interface + v0.1 implementation
 │   ├── cart/       # order state and tools
 │   ├── agent/      # turn loop
-│   ├── voice/      # STT and TTS wrappers
+│   ├── voice/      # VAD endpointing, STT and TTS wrappers
 │   └── web/        # FastAPI app, WebSocket, static frontend
 └── tests/
 ```

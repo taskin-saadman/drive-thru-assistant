@@ -1,6 +1,6 @@
 import pytest
 
-from drivethru.agent.classify import Answer, keyword_answer, parse_label
+from drivethru.agent.classify import Answer, has_number, keyword_answer, parse_label
 
 
 @pytest.mark.parametrize(
@@ -38,3 +38,14 @@ def test_keyword_and_label_agree_on_the_same_words(text):
     keyword = keyword_answer(text)
     if keyword is not None and " " not in text and "'" not in text:
         assert parse_label(text) is keyword
+
+
+@pytest.mark.parametrize("text", ["Yeah, 20.", "no, 2", "Yeah, twenty."])
+def test_an_answer_with_a_number_is_not_an_exact_phrase(text):
+    assert keyword_answer(text) is None
+    assert has_number(text)
+
+
+@pytest.mark.parametrize("text", ["Yes, that's right.", "no thanks", "someone often"])
+def test_plain_answers_hold_no_number(text):
+    assert not has_number(text)

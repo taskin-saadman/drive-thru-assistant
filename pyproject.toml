@@ -3,14 +3,19 @@ name = "drivethru"
 version = "0.0.0"
 description = "Local, voice-only drive-thru ordering agent"
 license = "MIT"
-license-files = ["LICENSE"]
+# LICENSE (MIT) covers this code; LICENSE-GPL is the licence of piper-tts, a dependency (D13).
+license-files = ["LICENSE", "LICENSE-GPL"]
 # Python 3.14: the newest release in bugfix support whose wheels cover the whole
 # planned stack (faster-whisper/ctranslate2, piper-tts, silero-vad, onnxruntime,
 # torch, av, numpy, FastAPI). 3.15 lacks onnxruntime wheels; av and numpy need >=3.12.
 requires-python = ">=3.14,<3.15"
 # Runtime dependencies are added per milestone with `uv add`, after approval.
 dependencies = [
+    "faster-whisper>=1.2.1",
     "httpx>=0.29.0",
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
+    "piper-tts>=1.9.2",
 ]
 
 [dependency-groups]
@@ -20,8 +25,15 @@ dev = ["pytest>=9.2"]
 requires = ["uv_build>=0.12.18,<0.13"]
 build-backend = "uv_build"
 
+[tool.uv]
+# faster-whisper 1.2.1 passes av.open() an argument that PyAV 19 removed.
+constraint-dependencies = ["av<19"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Live-model tests need a running Ollama and GPU; CI and the Stop hook skip them.
-addopts = "-m 'not ollama'"
-markers = ["ollama: needs a running Ollama with the D9 model (run with -m ollama)"]
+# Live-model tests need Ollama, a GPU or downloaded speech models; CI and the Stop hook skip them.
+addopts = "-m 'not ollama and not voice'"
+markers = [
+    "ollama: needs a running Ollama with the D9 model (run with -m ollama)",
+    "voice: needs the speech models and a running Ollama (run with -m voice)",
+]

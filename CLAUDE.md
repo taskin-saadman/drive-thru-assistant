@@ -16,6 +16,9 @@ The project uses `uv` with Python 3.14 (decision D10). Never use bare `pip` or `
 ```bash
 uv run pytest -m ollama                          # opt-in live test against local Ollama
 uv run python -m drivethru.llm                   # smoke: get a tool call from the D9 model
+uv run python -m drivethru.voice --download      # fetch the speech models (once, ~550 MB)
+uv run python -m drivethru.voice order.wav       # take an order from a recording
+uv run pytest -m voice                           # opt-in live audio tests (models + Ollama)
 uv add <pkg>            # runtime dependency (ask first, per PLAN rule 5)
 ```
 

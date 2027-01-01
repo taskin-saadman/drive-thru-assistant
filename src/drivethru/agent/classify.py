@@ -30,14 +30,29 @@ _TRAILING_POLITENESS = re.compile(r"\s+(thanks|thank you|please)$") #e.g. "no th
 
 
 def _normalise(text: str) -> str:
-    """Lowercase, remove punctuation, and strip polite tails."""
+    """Lowercase, remove punctuation, and strip polite tails.
+
+    Digits stay: "yeah, 20" asks for a quantity and is not a plain yes.
+    """
     text = text.lower().replace("\u2019", "'")
-    text = re.sub(r"[^a-z' ]", " ", text)
+    text = re.sub(r"[^a-z0-9' ]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     previous = None
     while previous != text:  # strip "no thanks please" style tails
         previous, text = text, _TRAILING_POLITENESS.sub("", text)
     return text
+
+
+_NUMBER = re.compile(
+    r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"(thir|four|fif|six|seven|eigh|nine)teen|(twen|thir|for|fif|six|seven|eigh|nine)ty|"
+    r"dozen|double)\b"
+)
+
+
+def has_number(text: str) -> bool:
+    """True if the text holds a number, as digits or a word, so it may be a quantity."""
+    return _NUMBER.search(text.lower()) is not None
 
 
 def keyword_answer(text: str) -> Answer | None:
