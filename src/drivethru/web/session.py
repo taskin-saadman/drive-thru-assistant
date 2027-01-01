@@ -19,7 +19,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 from drivethru.agent import Agent, OrderPhase
 from drivethru.cart import CartTools, Order
-from drivethru.llm import LLMClient
+from drivethru.llm import LLMClient, LLMError
 from drivethru.menu import REGULAR, Menu
 from drivethru.retrieval import BM25Retriever, Retriever
 from drivethru.voice import (
@@ -38,6 +38,7 @@ _log = logging.getLogger(__name__)
 GREETING = "Hi, what would you like to order?"
 FAILED = "Something went wrong. Please start again."
 _SEND_TIMEOUT_S = 5.0
+_MAX_FAILED_TURNS = 2  # in a row; one may be a hiccup, so the customer is asked to repeat
 
 
 class WebState(Enum):
@@ -157,10 +158,14 @@ class WebSession:
         greeting = await asyncio.to_thread(services.tts.synthesize, GREETING)
         await self._speak(GREETING, greeting)
         phase = OrderPhase.TAKING_ITEMS
+        failed_turns = 0
         while phase is not OrderPhase.DONE:
             utterance = await self._listen(endpointer)
             await self._set_state(WebState.THINKING)
             turn = await asyncio.to_thread(voice.handle_utterance, utterance, show_transcript)
+            failed_turns = failed_turns + 1 if turn.failed else 0
+            if failed_turns >= _MAX_FAILED_TURNS:
+                raise LLMError(f"the model backend failed {failed_turns} turns in a row")
             await self._send(order_message(order, services.retriever))
             await self._speak(turn.reply, turn.speech)
             phase = turn.phase

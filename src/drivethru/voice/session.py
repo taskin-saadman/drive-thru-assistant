@@ -25,6 +25,7 @@ class VoiceTurn:
     stt_seconds: float
     agent_seconds: float
     tts_seconds: float
+    failed: bool = False  # the model backend failed; the reply is an apology
 
 
 class VoiceSession:
@@ -64,4 +65,5 @@ class VoiceSession:
             stt_seconds=heard - started,
             agent_seconds=answered - heard,
             tts_seconds=spoken - answered,
+            failed=result.failed,
         )

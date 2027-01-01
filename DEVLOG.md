@@ -203,3 +203,8 @@
 - Known gaps: a customer who leaves mid-order keeps the session listening
   until the page is closed. Ollama unloads the model after a few idle
   minutes, so the first turn after a break is slower.
+- Fixed in review of PR #9: two failed LLM turns in a row now drop the order
+  (before, the apology repeated for ever). A connection lost after Done shows
+  no failure message. The mic waits for the speaker's output delay. Only the
+  order lines scroll, so the total stays visible. Host names other than
+  127.0.0.1 and localhost are refused (DNS rebinding).

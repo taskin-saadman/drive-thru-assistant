@@ -10,7 +10,7 @@ import pytest
 from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
-from drivethru.llm import ChatResponse, ToolCall
+from drivethru.llm import ChatResponse, LLMError, ToolCall
 from drivethru.menu import load_menu
 from drivethru.voice import Speech, VoiceError
 from drivethru.web import Services, create_app
@@ -133,7 +133,7 @@ def client(*lines, llm=None, **options):
         new_detector=LoudnessDetector,
         **options,
     )
-    return TestClient(create_app(services))
+    return TestClient(create_app(services, ["testserver"]))
 
 
 def test_full_order_with_a_correction_shows_every_state():
@@ -247,6 +247,29 @@ def test_a_failure_shows_a_message_and_allows_a_new_order(error):
         assert page.order["lines"] == []
 
 
+def test_order_is_dropped_after_two_model_failures_in_a_row():
+    class FlakyLLM:
+        """Fails where told to, otherwise adds nothing."""
+
+        def __init__(self, *fails):
+            self.fails = list(fails)
+
+        def chat(self, messages, tools=()):
+            if self.fails.pop(0):
+                raise LLMError("no backend")
+            return NO_CALLS
+
+    llm = FlakyLLM(True, False, True, True)
+    with client(*["A Big Mac."] * 4, llm=llm).websocket_connect("/ws") as socket:
+        page = Page(socket)
+        page.start()
+        assert "having trouble" in dict(page.say())["reply"]
+        page.say()  # works again, so the count starts over
+        assert "having trouble" in dict(page.say())["reply"]
+        socket.send_bytes(UTTERANCE)
+        assert page.until("error")[-1] == ("error", FAILED)
+
+
 def test_closing_the_page_mid_turn_stops_the_turn():
     thinking, release = threading.Event(), threading.Event()
     calls = []
@@ -304,6 +327,18 @@ def test_other_websites_cannot_connect():
             pass
     with client().websocket_connect("/ws", headers={"origin": "http://testserver"}) as socket:
         Page(socket).until("state", "idle")
+
+
+def test_only_local_host_names_are_served():
+    app = create_app(
+        Services(menu=load_menu(FIXTURE), llm=FakeLLM(), stt=FakeSTT(), tts=FakeTTS())
+    )
+    assert TestClient(app, base_url="http://127.0.0.1:8000").get("/").status_code == 200
+    rebound = TestClient(app, base_url="http://evil.example:8000")
+    assert rebound.get("/").status_code == 400
+    with pytest.raises(WebSocketDisconnect):  # its Host is "testserver"
+        with rebound.websocket_connect("/ws"):
+            pass
 
 
 def test_page_has_one_button_no_inputs_and_no_brand():
