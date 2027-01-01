@@ -165,6 +165,10 @@
   line before adding it. That error is now treated as corrected.
 - Blank transcripts ask the customer to repeat without calling the agent.
   Prices are spoken as "24 dollars and 5 cents".
-- Known gaps: the trials above used Piper as the customer, not a real
-  voice. In them "No, make the fries medium" was heard as "Now make ..."
+- Done check (2027-01-01): a real recorded order of 7 turns, with a
+  correction at the read-back, reached DONE with the right cart and total.
+  The only transcript slip was "coke's" for "Cokes". Each turn took about
+  1 s to transcribe and up to 10 s in the agent (the first turn).
+- Known gaps: one real speaker in one recording; the other trials used
+  Piper as the customer. In those "No, make the fries medium" was heard as "Now make ..."
   and "Four small Cokes" as "Four small cakes" once.
