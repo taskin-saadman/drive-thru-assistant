@@ -172,3 +172,8 @@
 - Known gaps: one real speaker in one recording; the other trials used
   Piper as the customer. In those "No, make the fries medium" was heard as "Now make ..."
   and "Four small Cokes" as "Four small cakes" once.
+- Fixed in review of PR #8: "yeah, 20" at the read-back closed the order
+  with the old quantity; a yes that holds a number now repeats the
+  read-back. This also re-asks after harmless numbers ("100% right").
+  Backend failures are logged, because the customer only hears an apology.
+  Undecodable recordings give a clean error.
