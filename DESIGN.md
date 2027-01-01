@@ -280,7 +280,7 @@ The backend sends the agent state over the WebSocket; the frontend renders exact
 - Microphone denied or lost: "Microphone access is needed to order."
 - Connection lost: "Connection lost. Please start again."
 - Backend failure: "Something went wrong. Please start again."
-- The order in progress is dropped. When the connection or the mic is lost the frontend shows Idle by itself; this is the only time it does not wait for the backend
+- The order in progress is dropped. When the connection or the mic is lost the frontend shows Idle by itself; this is the only time it does not wait for the backend. If the order was already confirmed, no message is shown
 
 ### Agent-state indicator
 - 160px circle (120px on narrow screens), centred above the captions, with the state label 12px below
@@ -300,6 +300,7 @@ The backend sends the agent state over the WebSocket; the frontend renders exact
 - Title "Your order" in Heading Small; empty state "Your order will appear here." in Body
 - **Order line**: quantity and item name in Body Strong (`2 × Cheeseburger`), size and modifiers below in Body Tight, line price right-aligned in Body Strong with tabular numerals; 1px `{colors.hairline}` divider between lines, `{spacing.sm}` (12px) vertical padding
 - **Total row**: label "Total" in Heading XSmall, amount in Heading Medium, right-aligned, separated by a 2px `{colors.body}` rule
+- Only the order lines scroll; the title and total stay in view, and the line that changed is scrolled into view
 - **After Done**: the confirmed order stays for 15 seconds, then the backend sends Idle and the Start order button returns
 - **Done**: title changes to "Order confirmed" and a 4px `{colors.accent}` bar runs along the panel's top edge
 - Every price and total shown is the value the backend sent. The frontend never adds, multiplies or rounds prices

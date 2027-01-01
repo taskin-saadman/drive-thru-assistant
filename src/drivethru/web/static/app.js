@@ -53,7 +53,9 @@ function openSocket() {
       reject(new Error("connection closed"));
       if (socket !== ws) return;
       socket = null;
-      if (state !== "idle" || audio) stop(CONNECTION_LOST);
+      // A confirmed order needs no message: starting again would place it twice.
+      if (state === "done") stop("");
+      else if (state !== "idle" || audio) stop(CONNECTION_LOST);
     };
   });
 }
@@ -169,11 +171,21 @@ function showState(next) {
   if (next === "listening" || next === "speaking") requestAnimationFrame(() => animate(next));
 }
 
+let shownLines = [];
+
 function showOrder({ lines, total }) {
-  $("order-lines").replaceChildren(...lines.map(orderLine));
+  const list = $("order-lines");
+  const keys = lines.map((line) => JSON.stringify(line));
+  const changed = keys.findLastIndex((key, i) => key !== shownLines[i]);
+  shownLines = keys;
+  const scrolled = list.scrollTop;
+  list.replaceChildren(...lines.map(orderLine));
   $("order-empty").hidden = lines.length > 0;
   $("order-total").hidden = lines.length === 0;
   $("total-amount").textContent = total;
+  // Nobody is at the mouse, so bring the changed line into view. Only the list
+  // scrolls, never the page, which would hide the indicator.
+  list.scrollTop = changed < 0 ? scrolled : list.children[changed].offsetTop;
 }
 
 function orderLine(line) {
@@ -204,7 +216,11 @@ async function play(wav) {
     source.buffer = await current.context.decodeAudioData(wav);
     source.connect(current.playLevel);
     source.onended = () => {
-      if (audio === current) send({ type: "playback_done" });
+      // The speaker runs behind the audio clock, noticeably so over Bluetooth.
+      const { outputLatency, baseLatency } = current.context;
+      setTimeout(() => {
+        if (audio === current) send({ type: "playback_done" });
+      }, 1000 * (outputLatency || baseLatency || 0));
     };
     source.start();
   } catch (error) {
