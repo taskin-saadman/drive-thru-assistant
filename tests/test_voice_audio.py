@@ -72,3 +72,13 @@ def test_segments_scored_as_noise_are_dropped():
     invented = segment(" Three burgers, four drinks.", 0.7)
     assert spoken_segments([segment(" Two large fries.", 0.1), invented]) == "Two large fries."
     assert spoken_segments([invented]) == ""
+
+
+def test_unknown_codec_raises_voice_error(tmp_path):
+    path = tmp_path / "odd.wav"
+    write_wav(path, Speech(np.zeros(1600, dtype=np.float32), 16_000))
+    data = bytearray(path.read_bytes())
+    data[20:22] = b"\xee\xee"  # the WAV format tag
+    path.write_bytes(data)
+    with pytest.raises(VoiceError, match="odd.wav"):
+        read_wav(path)

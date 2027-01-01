@@ -32,7 +32,7 @@ def read_wav(path: str | Path) -> np.ndarray:
     """Read a recording of any rate or channel count as 16 kHz mono float32."""
     try:
         return decode_audio(str(path), sampling_rate=SAMPLE_RATE)
-    except (OSError, ValueError, IndexError) as e:  # PyAV errors subclass these
+    except Exception as e:  # PyAV errors share no built-in base class
         raise VoiceError(f"cannot read audio from {path}: {e}") from e
 
 
