@@ -2,6 +2,7 @@
 
 import os
 import re
+import threading
 from pathlib import Path
 from typing import Protocol
 
@@ -27,6 +28,7 @@ class PiperTTS:
     """Piper on the CPU, with a voice already downloaded to `voice_dir()`."""
 
     def __init__(self, voice: str = DEFAULT_VOICE) -> None:
+        self._lock = threading.Lock()  # espeak, which Piper uses, keeps global state
         path = voice_dir() / f"{voice}.onnx"
         if not path.exists():
             raise VoiceError(f"the Piper voice {voice} is not in {path.parent}; {DOWNLOAD_HINT}")
@@ -37,7 +39,8 @@ class PiperTTS:
 
     def synthesize(self, text: str) -> Speech:
         try:
-            chunks = list(self._voice.synthesize(spoken_text(text)))
+            with self._lock:
+                chunks = list(self._voice.synthesize(spoken_text(text)))
         except Exception as e:  # as above
             raise VoiceError(f"speech synthesis failed: {e}") from e
         if not chunks:

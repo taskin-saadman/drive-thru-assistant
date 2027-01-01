@@ -85,6 +85,13 @@ def test_turn_carries_transcript_reply_phase_and_audio():
     assert len(order.lines()) == 1
 
 
+def test_transcript_is_passed_on_before_the_agent_runs():
+    session, _, _, llm = make_session("A Big Mac, please.")
+    seen = []
+    session.handle_utterance(speech(), lambda text: seen.append((text, llm.calls)))
+    assert seen == [("A Big Mac, please.", 0)]
+
+
 @pytest.mark.parametrize("text", ["", " ", "...", "?"])
 def test_blank_transcript_asks_again_without_calling_the_agent(text):
     session, order, _, llm = make_session(text)

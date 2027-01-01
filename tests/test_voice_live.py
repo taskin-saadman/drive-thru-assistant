@@ -12,11 +12,11 @@ import pytest
 
 from drivethru.agent import Agent, OrderPhase
 from drivethru.cart import Order
-from drivethru.llm import OllamaClient
+from drivethru.llm import LLM_OPTIONS, OllamaClient
 from drivethru.menu import load_menu
 from drivethru.voice import Endpointer, PiperTTS, SileroVad, VoiceSession, WhisperSTT
 from drivethru.voice import read_wav, write_wav
-from drivethru.voice.__main__ import LLM_OPTIONS, take_order, utterances
+from drivethru.voice.__main__ import take_order, utterances
 
 pytestmark = pytest.mark.voice
 
